@@ -1,0 +1,846 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseMutationOptions,
+  type UseQueryOptions,
+} from '@tanstack/react-query'
+import { useCallback, useState } from 'react'
+import axios, { type AxiosError } from 'axios'
+import { useSession } from 'next-auth/react'
+import httpBrowserClient from '@/lib/httpBrowserClient'
+import { toast } from '@/hooks/use-toast'
+import { ApiEndpoints } from '@/config/api'
+import { apiErrorMessage } from '@/lib/utils/errorHandler'
+import { queryKeys } from './query-keys'
+import type {
+  ApiKey,
+  ApiKeyStatusFilter,
+  Device,
+  DeviceLinkSettings,
+  GatewayStats,
+  NotificationEvent,
+  NotificationFeed,
+  Plan,
+  ServedNotification,
+  SimNumber,
+  SmsPermissionStatus,
+  Subscription,
+  User,
+  WebhookNotification,
+  WebhookSubscription,
+} from './types'
+
+// Most endpoints wrap their payload as { data: ... }; a few (subscription)
+// return the object directly. These helpers keep the unwrapping in one place.
+const unwrapData = <T>(res: { data: { data: T } }) => res.data.data
+const unwrapBody = <T>(res: { data: T }) => res.data
+
+type QueryOpts<T> = Omit<UseQueryOptions<T>, 'queryKey' | 'queryFn'>
+
+// List endpoints return { data: T[] }. Legacy (not-yet-migrated) components
+// cache that raw envelope under the same query key, so these hooks must keep
+// the raw shape in the cache and unwrap per-observer via `select` to avoid a
+// cache-shape collision on shared keys like ['devices'] and ['webhooks'].
+type ListEnvelope<T> = { data: T[] }
+type ListQueryOpts<T> = Omit<
+  UseQueryOptions<ListEnvelope<T>, Error, T[]>,
+  'queryKey' | 'queryFn' | 'select'
+>
+const selectList = <T>(raw: ListEnvelope<T> | undefined): T[] => raw?.data ?? []
+
+type MutationOpts<TData, TVars> = Omit<
+  UseMutationOptions<TData, Error, TVars>,
+  'mutationFn'
+>
+
+// ---------- account ----------
+
+export function useCurrentUser(options?: QueryOpts<User>) {
+  return useQuery({
+    queryKey: queryKeys.currentUser,
+    queryFn: () =>
+      httpBrowserClient.get(ApiEndpoints.auth.whoAmI()).then(unwrapData<User>),
+    ...options,
+  })
+}
+
+// ---------- billing ----------
+
+export function useSubscription(options?: QueryOpts<Subscription>) {
+  return useQuery({
+    queryKey: queryKeys.subscription,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.billing.currentSubscription())
+        .then(unwrapBody<Subscription>),
+    ...options,
+  })
+}
+
+// /billing/plans returns a bare array, not a { data } envelope. It carries the
+// live checkout promotion, which the API refreshes every minute, so a sale UI
+// ends within about a minute of the promotion.
+export function useBillingPlans(options?: QueryOpts<Plan[]>) {
+  return useQuery({
+    queryKey: queryKeys.billingPlans,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.billing.plans())
+        .then(unwrapBody<Plan[]>),
+    staleTime: 60 * 1000,
+    ...options,
+  })
+}
+
+// ---------- gateway ----------
+
+export function useGatewayStats(options?: QueryOpts<GatewayStats>) {
+  return useQuery({
+    queryKey: queryKeys.stats,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.gateway.getStats())
+        .then(unwrapData<GatewayStats>),
+    ...options,
+  })
+}
+
+export function useDevices(options?: ListQueryOpts<Device>) {
+  return useQuery({
+    queryKey: queryKeys.devices,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.gateway.listDevices())
+        .then((r) => r.data as ListEnvelope<Device>),
+    select: selectList<Device>,
+    ...options,
+  })
+}
+
+// Polled so the alert clears within a minute of the fix on the phone.
+export function useSmsPermissionStatus(options?: {
+  refetchInterval?: QueryOpts<SmsPermissionStatus>['refetchInterval']
+}) {
+  return useQuery({
+    queryKey: queryKeys.smsPermissionStatus,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.gateway.smsPermissionStatus())
+        .then(unwrapData<SmsPermissionStatus>),
+    refetchInterval: options?.refetchInterval ?? 60_000,
+  })
+}
+
+const FAST_POLL_INTERVAL_MS = 3_000
+const FAST_POLL_WINDOW_MS = 90_000
+// A failure long after the send belongs to another message.
+const SEND_FAILURE_WINDOW_MS = 10 * 60_000
+// failedAt is server time; allow for a browser clock that runs a little fast.
+const CLOCK_SKEW_MS = 2 * 60_000
+
+// Call start() right before a send to poll fast until the phone reports the outcome.
+export function useSmsPermissionFastPoll() {
+  const queryClient = useQueryClient()
+  const [pollWindow, setPollWindow] = useState<{
+    startedAt: number
+    until: number
+    baselineFailedAt: string | null
+  } | null>(null)
+
+  const query = useSmsPermissionStatus({
+    refetchInterval: () =>
+      pollWindow && Date.now() < pollWindow.until ? FAST_POLL_INTERVAL_MS : 60_000,
+  })
+
+  const start = useCallback(() => {
+    const current = queryClient.getQueryData<SmsPermissionStatus>(
+      queryKeys.smsPermissionStatus
+    )
+    const startedAt = Date.now()
+    setPollWindow({
+      startedAt,
+      until: startedAt + FAST_POLL_WINDOW_MS,
+      baselineFailedAt: current?.failedAt ?? null,
+    })
+  }, [queryClient])
+
+  const status = query.data
+  // A failure already on screen before the send does not count as this send's.
+  const sendFailedForPermission =
+    pollWindow !== null &&
+    status?.needsSmsPermission === true &&
+    status.source === 'failure' &&
+    !!status.failedAt &&
+    status.failedAt !== pollWindow.baselineFailedAt &&
+    new Date(status.failedAt).getTime() >=
+      pollWindow.startedAt - CLOCK_SKEW_MS &&
+    new Date(status.failedAt).getTime() <
+      pollWindow.until + SEND_FAILURE_WINDOW_MS
+
+  return { status, start, sendFailedForPermission }
+}
+
+export function useDeleteDevice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      httpBrowserClient.delete(ApiEndpoints.gateway.deleteDevice(id)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices })
+    },
+  })
+}
+
+export function useSetDefaultDevice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      httpBrowserClient.post(ApiEndpoints.gateway.setDefaultDevice(id)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices })
+    },
+  })
+}
+
+// An empty phoneNumber removes that slot's label.
+export function useUpdateSimNumbers() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, simNumbers }: { id: string; simNumbers: SimNumber[] }) =>
+      httpBrowserClient.patch(ApiEndpoints.gateway.updateDevice(id), {
+        simNumbers,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices })
+    },
+  })
+}
+
+// ---------- phone sign-in ----------
+
+// The dashboard waits this long for the settings, then keeps the API key way
+export const DEVICE_LINK_SETTINGS_TIMEOUT_MS = 3000
+
+// Asked once per page session, when the dashboard loads. Nothing asks again:
+// what the dashboard shows is decided from the answer that is there.
+
+export function useDeviceLinkSettings(options?: QueryOpts<DeviceLinkSettings>) {
+  const { data: session } = useSession()
+  const userId = session?.user?.id ?? ''
+  return useQuery({
+    queryKey: queryKeys.deviceLinkSettings(userId),
+    queryFn: async () => {
+      // A timer of its own, so a slow answer ends the wait in every browser
+      const controller = new AbortController()
+      const timer = setTimeout(
+        () => controller.abort(),
+        DEVICE_LINK_SETTINGS_TIMEOUT_MS
+      )
+      try {
+        const res = await httpBrowserClient.get(
+          ApiEndpoints.auth.deviceLinkSettings(),
+          { signal: controller.signal }
+        )
+        return res.data.data as DeviceLinkSettings
+      } catch (error) {
+        // A server without the route: sign-in is off
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          return { enabled: false }
+        }
+        throw error
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+    retry: false,
+    retryOnMount: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    ...options,
+    enabled: !!userId && (options?.enabled ?? true),
+  })
+}
+
+// ---------- api keys ----------
+
+export function useApiKeys(
+  status: ApiKeyStatusFilter = 'active',
+  options?: ListQueryOpts<ApiKey>
+) {
+  return useQuery({
+    queryKey: queryKeys.apiKeys(status),
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.auth.listApiKeys(status))
+        .then((r) => r.data as ListEnvelope<ApiKey>),
+    select: selectList<ApiKey>,
+    ...options,
+  })
+}
+
+export function useRevokeApiKey() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      httpBrowserClient.post(ApiEndpoints.auth.revokeApiKey(id)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.apiKeysAll })
+      // Devices that used the key now show it as revoked.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices })
+    },
+  })
+}
+
+export function useDeleteApiKey() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      httpBrowserClient.delete(ApiEndpoints.auth.deleteApiKey(id)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.apiKeysAll })
+    },
+  })
+}
+
+export function useRenameApiKey() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      httpBrowserClient.patch(ApiEndpoints.auth.renameApiKey(id), { name }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.apiKeysAll })
+    },
+  })
+}
+
+// A new key changes the list, the dashboard counts and the device pairing
+// state, so all three refresh together.
+export function useGenerateApiKey() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      httpBrowserClient
+        .post(ApiEndpoints.auth.generateApiKey())
+        .then((res) => res.data as { data: string }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.apiKeysAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.devices })
+    },
+  })
+}
+
+// ---------- account ----------
+
+export type UpdateProfilePayload = { name?: string; phone?: string }
+
+export function useUpdateProfile(
+  options?: MutationOpts<unknown, UpdateProfilePayload>
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: UpdateProfilePayload) =>
+      httpBrowserClient.patch(ApiEndpoints.auth.updateProfile(), data),
+    ...options,
+    // Composed, not overridden: a caller passing onSuccess must not silently
+    // drop the invalidation this hook exists to guarantee.
+    onSuccess: (...args) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.currentUser })
+      options?.onSuccess?.(...args)
+    },
+  })
+}
+
+export type ChangePasswordPayload = {
+  oldPassword: string
+  newPassword: string
+  confirmPassword?: string
+}
+
+export function useChangePassword(
+  options?: MutationOpts<unknown, ChangePasswordPayload>
+) {
+  return useMutation({
+    mutationFn: (data: ChangePasswordPayload) =>
+      httpBrowserClient.post(ApiEndpoints.auth.changePassword(), data),
+    ...options,
+  })
+}
+
+export function useSendEmailVerification() {
+  return useMutation({
+    mutationFn: () =>
+      httpBrowserClient.post(ApiEndpoints.auth.sendEmailVerificationEmail()),
+  })
+}
+
+export function useVerifyEmail() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: { userId: string; verificationCode: string }) =>
+      httpBrowserClient.post(ApiEndpoints.auth.verifyEmail(), payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.currentUser })
+    },
+  })
+}
+
+export type CorrectEmailEligibility = {
+  eligible: boolean
+  reason?: 'verified' | 'has_activity' | 'not_available'
+}
+
+export function useCorrectEmailEligibility(
+  options?: QueryOpts<CorrectEmailEligibility>
+) {
+  return useQuery({
+    queryKey: queryKeys.correctEmailEligibility,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.auth.correctEmail())
+        .then(unwrapBody<CorrectEmailEligibility>),
+    ...options,
+  })
+}
+
+export type CorrectEmailPayload = { newEmail: string; currentPassword: string }
+
+export type CorrectEmailResult = { message: string; email: string; sent: boolean }
+
+// Writes the new address into the cache at once, then refetches the user.
+export function useCorrectEmail() {
+  const queryClient = useQueryClient()
+  const refetchState = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.currentUser })
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.correctEmailEligibility,
+    })
+  }
+  return useMutation({
+    mutationFn: (payload: CorrectEmailPayload) =>
+      httpBrowserClient
+        .post(ApiEndpoints.auth.correctEmail(), payload)
+        .then(unwrapBody<CorrectEmailResult>),
+    onSuccess: ({ email }) => {
+      queryClient.setQueryData<User>(queryKeys.currentUser, (user) =>
+        user ? { ...user, email } : user
+      )
+      refetchState()
+    },
+    // A 403 means the account is no longer eligible, so the form must update.
+    onError: (error) => {
+      if ((error as AxiosError)?.response?.status === 403) refetchState()
+    },
+  })
+}
+
+export type UpdateOnboardingPayload = {
+  skipStepId?: string
+  complete?: boolean
+  currentStepId?: string
+}
+
+export function useUpdateOnboarding() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdateOnboardingPayload) =>
+      httpBrowserClient
+        .patch(ApiEndpoints.auth.updateOnboarding(), body)
+        .then((r) => r.data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.currentUser })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.subscription })
+    },
+    // A failed skip or step change must not look like nothing happened
+    onError: () => {
+      toast({
+        variant: 'destructive',
+        title: 'Could not update setup. Try again.',
+      })
+    },
+  })
+}
+
+// ---------- webhooks ----------
+
+export function useWebhooks(options?: ListQueryOpts<WebhookSubscription>) {
+  return useQuery({
+    queryKey: queryKeys.webhooks,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.gateway.getWebhooks())
+        .then((r) => r.data as ListEnvelope<WebhookSubscription>),
+    select: selectList<WebhookSubscription>,
+    ...options,
+  })
+}
+
+export type WebhookInput = {
+  name?: string
+  deliveryUrl: string
+  events: string[]
+  // Empty or omitted means every device. On update, [] clears the list.
+  deviceIds?: string[]
+  isActive: boolean
+  signingSecret: string
+}
+
+// All four webhook mutations invalidate the same list, so the key lives here
+// once rather than being retyped in each dialog.
+const invalidateWebhooks = (queryClient: ReturnType<typeof useQueryClient>) =>
+  void queryClient.invalidateQueries({ queryKey: queryKeys.webhooks })
+
+export function useCreateWebhook() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: WebhookInput) =>
+      httpBrowserClient.post(ApiEndpoints.gateway.createWebhook(), values),
+    onSuccess: () => invalidateWebhooks(queryClient),
+  })
+}
+
+export function useUpdateWebhook(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: Partial<WebhookInput>) =>
+      httpBrowserClient.patch(ApiEndpoints.gateway.updateWebhook(id), values),
+    onSuccess: () => invalidateWebhooks(queryClient),
+  })
+}
+
+export function useDeleteWebhook(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      httpBrowserClient.delete(ApiEndpoints.gateway.deleteWebhook(id)),
+    onSuccess: () => invalidateWebhooks(queryClient),
+  })
+}
+
+export type WebhookNotificationFilters = {
+  eventType?: string
+  status?: string
+  deviceId?: string
+  webhookSubscriptionId?: string
+  start?: string
+  end?: string
+  page?: number
+  limit?: number
+}
+
+// Raw body: { data: { data: rows[], meta: { totalPages, ... } } }
+export type WebhookNotificationsEnvelope = {
+  data?: {
+    data?: WebhookNotification[]
+    meta?: { totalPages?: number; total?: number }
+  }
+}
+
+export function useWebhookNotifications(filters: WebhookNotificationFilters) {
+  const {
+    eventType = '',
+    status = '',
+    deviceId = '',
+    webhookSubscriptionId = '',
+    start = '',
+    end = '',
+    page = 1,
+    limit = 10,
+  } = filters
+  return useQuery({
+    queryKey: queryKeys.webhookNotifications({
+      eventType,
+      status,
+      deviceId,
+      webhookSubscriptionId,
+      start,
+      end,
+      page,
+      limit,
+    }),
+    queryFn: () =>
+      httpBrowserClient
+        .get(
+          `${ApiEndpoints.gateway.getWebhookNotifications()}?eventType=${eventType}&page=${page}&limit=${limit}&status=${status}&start=${start}&end=${end}&deviceId=${deviceId}&webhookSubscriptionId=${webhookSubscriptionId}`
+        )
+        .then(unwrapBody<WebhookNotificationsEnvelope>),
+    // Deliveries arrive from outside the tab, so stay fresher than the 60s
+    // client-wide default.
+    staleTime: 15_000,
+  })
+}
+
+// ---------- messaging ----------
+
+// Matches the zod-inferred SendSmsFormData shape; validation happens via the
+// schema before the payload reaches here.
+export type SendSmsPayload = {
+  // Optional to the API, which falls back to the default device, but required
+  // here: the dashboard always has an explicit selection, and the invalidation
+  // below keys the message list off it.
+  deviceId: string
+  recipients?: string[]
+  message?: string
+  // Zero-based slot: 0 is SIM 1. Never sent with simSubscriptionId.
+  simSlotIndex?: number
+  simSubscriptionId?: number
+}
+
+// A send adds to the device's history and consumes quota, so it has to refresh
+// the message list, the dashboard stats, the subscription usage and the SMS
+// permission status. Exported because the bulk sender posts its own mutation
+// and must invalidate the same keys (issue #261).
+export function invalidateAfterSend(queryClient: QueryClient) {
+  // Whole prefix, not one device key: the visible list may be the 'all' view
+  // or a multi-device selection that does not key on the sending device.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.messagesAll })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.stats })
+  void queryClient.invalidateQueries({ queryKey: queryKeys.subscription })
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.smsPermissionStatus,
+  })
+}
+
+export function useSendSms() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['send-sms'],
+    mutationFn: (data: SendSmsPayload) =>
+      httpBrowserClient.post(ApiEndpoints.gateway.sendSMS(), data),
+    onSuccess: () => invalidateAfterSend(queryClient),
+  })
+}
+
+export type DeviceMessagesParams = {
+  type?: string
+  page?: number
+  limit?: number
+  search?: string
+  status?: string
+  // ISO timestamps: from is inclusive, to is exclusive.
+  from?: string
+  to?: string
+  order?: 'desc' | 'asc'
+  smsBatchId?: string
+}
+
+export type DeviceMessagesEnvelope = {
+  data: unknown[]
+  meta?: { page?: number; limit?: number; total?: number; totalPages?: number }
+}
+
+// Returns the raw { data, meta } message-history envelope for the account.
+// `deviceIds` narrows to a selection of devices; empty means every device.
+// `search` is handled server-side (it matches the message body, recipient and
+// sender), so it searches all history rather than only the page loaded.
+export function useDeviceMessages(
+  deviceIds: string[],
+  params: DeviceMessagesParams = {},
+  options?: QueryOpts<DeviceMessagesEnvelope>
+) {
+  const {
+    type = 'all',
+    page = 1,
+    limit = 20,
+    search = '',
+    status = '',
+    from = '',
+    to = '',
+    order = 'desc',
+    smsBatchId = '',
+  } = params
+  // Sorted so [a,b] and [b,a] share a cache entry.
+  const selection = deviceIds.length ? [...deviceIds].sort().join(',') : 'all'
+  return useQuery({
+    // search joins the key so each term caches separately.
+    queryKey: queryKeys.deviceMessages(selection, {
+      type,
+      page,
+      limit,
+      search,
+      status,
+      from,
+      to,
+      order,
+      smsBatchId,
+    }),
+    queryFn: () => {
+      const query = new URLSearchParams({
+        direction: type,
+        page: String(page),
+        limit: String(limit),
+      })
+      if (selection !== 'all') query.set('deviceIds', selection)
+      if (search) query.set('search', search)
+      if (status) query.set('status', status)
+      if (from) query.set('from', from)
+      if (to) query.set('to', to)
+      if (order !== 'desc') query.set('order', order)
+      if (smsBatchId) query.set('smsBatchId', smsBatchId)
+
+      return httpBrowserClient
+        .get(`${ApiEndpoints.gateway.getMessages()}?${query}`)
+        .then(unwrapBody<DeviceMessagesEnvelope>)
+    },
+    // Inbound messages arrive from outside the tab, so stay fresher than the
+    // 60s client-wide default. Before ...options so callers can override.
+    staleTime: 15_000,
+    ...options,
+  })
+}
+
+// ---------- dashboard notifications ----------
+
+// A hung request becomes an error, so the dashboard falls back to the built-in
+// messages instead of leaving the slot empty.
+export const NOTIFICATION_FEED_TIMEOUT_MS = 8000
+
+export function useNotificationFeed(options?: QueryOpts<NotificationFeed>) {
+  return useQuery({
+    queryKey: queryKeys.notificationFeed,
+    queryFn: () =>
+      httpBrowserClient
+        .get(ApiEndpoints.notifications.feed(), {
+          timeout: NOTIFICATION_FEED_TIMEOUT_MS,
+        })
+        .then(unwrapBody<NotificationFeed>),
+    // The feed is cheap and the flag on it decides which implementation the
+    // dashboard renders, so it should not be served from a long-stale cache.
+    staleTime: 30_000,
+    // No retry. On failure the caller shows the built-in messages, so failing
+    // fast is better than sitting on an empty slot.
+    retry: 0,
+    ...options,
+  })
+}
+
+/**
+ * Impressions, clicks and dismissals, sent as a batch. Deliberately separate
+ * from the feed: a refetch or a prefetch would otherwise count as another view.
+ */
+export function useTrackNotificationEvents(
+  options?: MutationOpts<{ recorded: number }, NotificationEvent[]>,
+) {
+  return useMutation({
+    mutationFn: (events: NotificationEvent[]) =>
+      httpBrowserClient
+        .post(ApiEndpoints.notifications.events(), { events })
+        .then(unwrapBody<{ recorded: number }>),
+    ...options,
+  })
+}
+
+type DismissVars = { id: string; snoozeHours?: number }
+/** The removed notification and its place, so a failure can put back only it. */
+type DismissContext = { removed?: ServedNotification; index?: number }
+
+const withoutNotification = (id: string) => (feed?: NotificationFeed) =>
+  feed
+    ? { ...feed, notifications: feed.notifications.filter((n) => n.id !== id) }
+    : feed
+
+export function useDismissNotification(
+  options?: Omit<
+    UseMutationOptions<
+      { success: boolean },
+      Error,
+      DismissVars,
+      DismissContext
+    >,
+    'mutationFn'
+  >,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, snoozeHours }: DismissVars) =>
+      httpBrowserClient
+        .post(ApiEndpoints.notifications.dismiss(id), { snoozeHours })
+        .then(unwrapBody<{ success: boolean }>),
+    ...options,
+    // Remove it on the click rather than after the refetch.
+    onMutate: async (variables, mutationContext) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.notificationFeed })
+      const previous = queryClient.getQueryData<NotificationFeed>(
+        queryKeys.notificationFeed,
+      )
+      const index =
+        previous?.notifications.findIndex((n) => n.id === variables.id) ?? -1
+      queryClient.setQueryData<NotificationFeed>(
+        queryKeys.notificationFeed,
+        withoutNotification(variables.id),
+      )
+      await options?.onMutate?.(variables, mutationContext)
+      return index >= 0
+        ? { removed: previous!.notifications[index], index }
+        : {}
+    },
+    onError: (error, variables, context, mutationContext) => {
+      // Put back only this notification, so other dismissals stay removed.
+      const removed = context?.removed
+      if (removed) {
+        queryClient.setQueryData<NotificationFeed>(
+          queryKeys.notificationFeed,
+          (feed) => {
+            if (!feed || feed.notifications.some((n) => n.id === removed.id)) {
+              return feed
+            }
+            const notifications = [...feed.notifications]
+            notifications.splice(
+              Math.min(context?.index ?? 0, notifications.length),
+              0,
+              removed,
+            )
+            return { ...feed, notifications }
+          },
+        )
+      }
+      toast({
+        title: 'Error',
+        description:
+          apiErrorMessage(error) || 'Failed to dismiss this notification',
+        variant: 'destructive',
+      })
+      options?.onError?.(error, variables, context, mutationContext)
+    },
+    onSettled: (data, error, variables, ...rest) => {
+      // A refetch that ran while the post was in flight may have brought it
+      // back. Keep it removed until the refetch below reads the server state.
+      if (!error) {
+        queryClient.setQueryData<NotificationFeed>(
+          queryKeys.notificationFeed,
+          withoutNotification(variables.id),
+        )
+      }
+      // Refetch so whatever was held back by the cap can take the freed slot.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notificationFeed })
+      options?.onSettled?.(data, error, variables, ...rest)
+    },
+  })
+}
+
+/**
+ * Carries dismissals the built-in messages stored in this browser over to the
+ * account. Resolves only when every post succeeded. The caller refetches the
+ * feed itself, so it can tell a failed refetch from a failed post.
+ */
+export function useMigrateNotificationDismissals() {
+  return useMutation({
+    mutationFn: (items: Array<{ id: string; snoozeHours: number }>) =>
+      Promise.all(
+        items.map(({ id, snoozeHours }) =>
+          httpBrowserClient
+            .post(ApiEndpoints.notifications.dismiss(id), {
+              snoozeHours,
+              source: 'migration',
+            })
+            .then(unwrapBody<{ success: boolean }>),
+        ),
+      ),
+  })
+}

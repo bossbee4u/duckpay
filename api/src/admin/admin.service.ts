@@ -1,0 +1,98 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { Model } from 'mongoose'
+import { parseBootstrapAdminEmails } from '../common/brand'
+import { LicensingService } from '../licensing/licensing.service'
+import { PaymentsService } from '../payments/payments.service'
+import { User, UserDocument } from '../users/schemas/user.schema'
+import { UserRole } from '../users/user-roles.enum'
+
+@Injectable()
+export class AdminService {
+  constructor(
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    private readonly licensingService: LicensingService,
+    private readonly paymentsService: PaymentsService,
+  ) {}
+
+  async getTelemetry() {
+    const [totalUsers, adminUsers, licenses, payments] = await Promise.all([
+      this.userModel.countDocuments(),
+      this.userModel.countDocuments({ role: UserRole.ADMIN }),
+      this.licensingService.getLicenseTelemetry(),
+      this.paymentsService.getPaymentTelemetry(),
+    ])
+    return {
+      users: { total: totalUsers, admins: adminUsers },
+      licenses,
+      payments,
+    }
+  }
+
+  async listAdmins() {
+    const dbAdmins = await this.userModel
+      .find({ role: UserRole.ADMIN })
+      .select('name email role emailVerifiedAt createdAt')
+      .sort({ createdAt: 1 })
+      .lean()
+    const bootstrapEmails = [...parseBootstrapAdminEmails()]
+    return {
+      admins: dbAdmins,
+      bootstrapEmails,
+    }
+  }
+
+  async grantAdmin(email: string) {
+    const normalized = email.trim().toLowerCase()
+    const user = await this.userModel.findOne({ email: normalized })
+    if (!user) {
+      throw new NotFoundException({
+        error: 'No user account found with that email',
+        code: 'USER_NOT_FOUND',
+      })
+    }
+    user.role = UserRole.ADMIN
+    await user.save()
+    return {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    }
+  }
+
+  async revokeAdmin(email: string, actingUserId: string) {
+    const normalized = email.trim().toLowerCase()
+    if (parseBootstrapAdminEmails().has(normalized)) {
+      throw new BadRequestException({
+        error: 'Cannot revoke a bootstrap admin configured via BOOTSTRAP_ADMIN_EMAILS',
+        code: 'BOOTSTRAP_ADMIN_PROTECTED',
+      })
+    }
+    const user = await this.userModel.findOne({ email: normalized })
+    if (!user) {
+      throw new NotFoundException({
+        error: 'No user account found with that email',
+        code: 'USER_NOT_FOUND',
+      })
+    }
+    if (user._id.toString() === actingUserId.toString()) {
+      throw new BadRequestException({
+        error: 'You cannot revoke your own admin access',
+        code: 'SELF_REVOKE_BLOCKED',
+      })
+    }
+    user.role = UserRole.REGULAR
+    await user.save()
+    return {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    }
+  }
+}
