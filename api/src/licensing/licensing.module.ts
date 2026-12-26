@@ -10,6 +10,7 @@ import {
 import { LicensingService } from './licensing.service'
 import { LicensingController } from './licensing.controller'
 import { MerchantApiKeyGuard } from './guards/merchant-api-key.guard'
+import { DeviceIngestGuard } from './guards/device-ingest.guard'
 
 @Module({
   imports: [
@@ -21,7 +22,12 @@ import { MerchantApiKeyGuard } from './guards/merchant-api-key.guard'
     UsersModule,
   ],
   controllers: [LicensingController],
-  providers: [LicensingService, MerchantApiKeyGuard],
-  exports: [MongooseModule, LicensingService, MerchantApiKeyGuard],
+  providers: [LicensingService, MerchantApiKeyGuard, DeviceIngestGuard],
+  exports: [
+    MongooseModule,
+    LicensingService,
+    MerchantApiKeyGuard,
+    DeviceIngestGuard,
+  ],
 })
 export class LicensingModule {}

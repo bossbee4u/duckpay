@@ -1,6 +1,7 @@
 import * as crypto from 'crypto'
 import {
   BRAND_API_KEY_PREFIX,
+  BRAND_DEVICE_KEY_PREFIX,
   BRAND_LICENSE_PREFIX,
 } from '../common/brand'
 
@@ -18,11 +19,28 @@ export enum LicenseStatus {
   EXPIRED = 'EXPIRED',
 }
 
+export enum MerchantKeyScope {
+  /** Read-only store verification and transaction lookup key (dp_live_sec_*) */
+  STORE_READ = 'STORE_READ',
+  /** Android collector device key for ingest, heartbeat, parser rules (dp_dev_*) */
+  DEVICE_INGEST = 'DEVICE_INGEST',
+}
+
+export const LICENSE_ACTIVATED_EVENT = 'duckpay.license.activated'
+
+export interface LicenseActivatedPayload {
+  userId: string
+  tier: LicenseTier
+  licenseKey: string
+}
+
 export interface TierLimits {
   tier: LicenseTier
   maxTerminals: number
   /** null means unlimited */
-  monthlyVerifiedPayments: number | null
+  monthlyCapturedPayments: number | null
+  /** Read-only Store API requests per minute per key */
+  readApiRequestsPerMinute: number
   hmacWebhooks: boolean
   prioritySupport: boolean
 }
@@ -31,28 +49,32 @@ export const TIER_DEFAULTS: Record<LicenseTier, TierLimits> = {
   [LicenseTier.FREE]: {
     tier: LicenseTier.FREE,
     maxTerminals: 1,
-    monthlyVerifiedPayments: 50,
-    hmacWebhooks: false,
+    monthlyCapturedPayments: 50,
+    readApiRequestsPerMinute: 30,
+    hmacWebhooks: true,
     prioritySupport: false,
   },
   [LicenseTier.STARTER]: {
     tier: LicenseTier.STARTER,
     maxTerminals: 3,
-    monthlyVerifiedPayments: null,
+    monthlyCapturedPayments: null,
+    readApiRequestsPerMinute: 120,
     hmacWebhooks: true,
     prioritySupport: false,
   },
   [LicenseTier.PRO]: {
     tier: LicenseTier.PRO,
     maxTerminals: 5,
-    monthlyVerifiedPayments: null,
+    monthlyCapturedPayments: null,
+    readApiRequestsPerMinute: 300,
     hmacWebhooks: true,
     prioritySupport: true,
   },
   [LicenseTier.ENTERPRISE]: {
     tier: LicenseTier.ENTERPRISE,
     maxTerminals: 10,
-    monthlyVerifiedPayments: null,
+    monthlyCapturedPayments: null,
+    readApiRequestsPerMinute: 600,
     hmacWebhooks: true,
     prioritySupport: true,
   },
@@ -77,8 +99,20 @@ export function normalizeLicenseKey(raw: string): string {
   return raw.trim().toUpperCase()
 }
 
+export function generateScopedApiKey(scope: MerchantKeyScope): string {
+  const prefix =
+    scope === MerchantKeyScope.DEVICE_INGEST
+      ? BRAND_DEVICE_KEY_PREFIX
+      : BRAND_API_KEY_PREFIX
+  return `${prefix}${crypto.randomBytes(24).toString('hex')}`
+}
+
 export function generateMerchantApiKey(): string {
-  return `${BRAND_API_KEY_PREFIX}${crypto.randomBytes(24).toString('hex')}`
+  return generateScopedApiKey(MerchantKeyScope.STORE_READ)
+}
+
+export function generateDeviceApiKey(): string {
+  return generateScopedApiKey(MerchantKeyScope.DEVICE_INGEST)
 }
 
 export function hashMerchantApiKey(rawKey: string): string {
@@ -87,5 +121,8 @@ export function hashMerchantApiKey(rawKey: string): string {
 
 export function maskMerchantApiKey(rawKey: string): string {
   const trimmed = rawKey.trim()
-  return `${trimmed.slice(0, BRAND_API_KEY_PREFIX.length + 4)}...`
+  const prefixLen = trimmed.startsWith(BRAND_DEVICE_KEY_PREFIX)
+    ? BRAND_DEVICE_KEY_PREFIX.length
+    : BRAND_API_KEY_PREFIX.length
+  return `${trimmed.slice(0, prefixLen + 4)}...`
 }

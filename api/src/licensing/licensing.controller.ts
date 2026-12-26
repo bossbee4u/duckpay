@@ -1,8 +1,21 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { AuthGuard } from '../auth/guards/auth.guard'
+import {
+  ActivateLicenseDto,
+  CreateDeviceKeyDto,
+  RotateMerchantApiKeyDto,
+} from './licensing.dto'
 import { LicensingService } from './licensing.service'
-import { ActivateLicenseDto, RotateMerchantApiKeyDto } from './licensing.dto'
 
 @ApiTags('licensing')
 @ApiBearerAuth()
@@ -13,11 +26,17 @@ export class LicensingController {
 
   @Get('me')
   async getMyPlan(@Req() req: any) {
-    const [plan, apiKey] = await Promise.all([
+    const [plan, apiKey, keys] = await Promise.all([
       this.licensingService.getEffectivePlan(req.user._id),
       this.licensingService.getMerchantApiKeySummary(req.user._id),
+      this.licensingService.listKeys(req.user._id),
     ])
-    return { plan, apiKey }
+    return { plan, apiKey, keys }
+  }
+
+  @Get('keys')
+  async listKeys(@Req() req: any) {
+    return { keys: await this.licensingService.listKeys(req.user._id) }
   }
 
   @Post('activate')
@@ -40,5 +59,15 @@ export class LicensingController {
   @Post('api-key/rotate')
   async rotateApiKey(@Req() req: any, @Body() dto: RotateMerchantApiKeyDto) {
     return this.licensingService.rotateMerchantApiKey(req.user._id, dto.label)
+  }
+
+  @Post('device-key/create')
+  async createDeviceKey(@Req() req: any, @Body() dto: CreateDeviceKeyDto) {
+    return this.licensingService.createDeviceKey(req.user._id, dto)
+  }
+
+  @Delete('keys/:id')
+  async revokeKey(@Req() req: any, @Param('id') id: string) {
+    return this.licensingService.revokeKey(req.user._id, id)
   }
 }

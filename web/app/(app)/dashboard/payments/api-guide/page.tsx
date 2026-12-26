@@ -13,22 +13,33 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Brand } from '@/config/brand'
+import { AgentSetupPromptCard } from '../../(components)/get-started/agent-setup-prompt'
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || `${Brand.apiUrl}/api/v1`
 
-const VERIFY_CURL = `curl -X POST "${API_BASE}/payments/verify" \\
-  -H "x-api-key: dp_live_sec_YOUR_KEY" \\
+const VERIFY_TXID_CURL = `curl -X POST "${API_BASE}/payments/verify" \\
+  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "transactionId": "9876543210",
-    "provider": "easypaisa",
     "amount": 1500,
-    "orderId": "ORDER-1042"
+    "provider": "easypaisa"
   }'`
 
-const CHECK_CURL = `curl "${API_BASE}/payments/check?transactionId=9876543210&provider=easypaisa" \\
-  -H "x-api-key: dp_live_sec_YOUR_KEY"`
+const VERIFY_FALLBACK_CURL = `# Also works when sender and receiver wallet apps show different TxIDs
+curl -X POST "${API_BASE}/payments/verify" \\
+  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "amount": 1500,
+    "senderName": "Ali Khan",
+    "date": "2026-12-26T10:15:00Z",
+    "windowMinutes": 60
+  }'`
+
+const LIST_CURL = `curl "${API_BASE}/payments/store/transactions?provider=easypaisa&page=1&limit=20" \\
+  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY"`
 
 const HMAC_NODE = `import crypto from 'node:crypto'
 
@@ -86,7 +97,7 @@ export default function PaymentsApiGuidePage() {
     <div className='mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-8'>
       <PageHeader
         title='Payments API Guide'
-        description='Verify and claim captured payments atomically, or validate signed outbound webhooks.'
+        description='Strictly read-only multi-signal verification for your store + optional HMAC-SHA256 webhook verification.'
         icon={Code2}
         actions={
           <Button asChild variant='outline' size='sm'>
@@ -98,21 +109,39 @@ export default function PaymentsApiGuidePage() {
         }
       />
 
+      <AgentSetupPromptCard />
+
       <SnippetCard
-        title='Atomic Verify & Claim (POST /payments/verify)'
-        description='Returns 200 on first claim, 409 if already claimed (double-spend protected), 404 if not found, or 422 on amount mismatch / quota limit.'
-        code={VERIFY_CURL}
+        title='Key Separation (Least Privilege)'
+        description='Store API keys (dp_live_sec_*) are strictly read-only for verification. Device keys (dp_dev_*) are created separately for Android phones and can only ingest notifications — never read your transactions.'
+        code={`# Read-only Store Verification (backend only — never expose in browser)
+x-api-key: dp_live_sec_...   -> GET/POST /payments/verify, GET /payments/check, GET /payments/store/transactions
+
+# Android Collector Device (linked phone only)
+x-api-key: dp_dev_...        -> POST /payments/ingest, POST /payments/heartbeat, GET /payments/parser-rules`}
       />
 
       <SnippetCard
-        title='Read-Only Status Check (GET /payments/check)'
-        description='Inspect payment status without marking it claimed.'
-        code={CHECK_CURL}
+        title='Verify by Transaction ID + Amount (Read-Only)'
+        description='Returns { verified: true, readOnly: true, matchType: "exact_trx_id_amount", transaction }. Never mutates status — track used txDocId inside your own store DB.'
+        code={VERIFY_TXID_CURL}
       />
 
       <SnippetCard
-        title='Verify HMAC-SHA256 Webhook Signature'
-        description={`Validate ${Brand.webhookHeaders.signature} and ${Brand.webhookHeaders.timestamp} on payment.captured webhooks.`}
+        title='Fallback: Verify by Amount + Sender Name + Date/Time'
+        description='Handles cases where sender and receiver wallet apps generate different TxIDs. Returns matchType: "amount_name_time".'
+        code={VERIFY_FALLBACK_CURL}
+      />
+
+      <SnippetCard
+        title='List Verified Transactions (Read-Only)'
+        description='Paginated read-only lookup for reconciliation. QUOTA_LOCKED items are excluded.'
+        code={LIST_CURL}
+      />
+
+      <SnippetCard
+        title='Optional: Verify HMAC-SHA256 Webhook Signature'
+        description={`If you enable webhooks, validate ${Brand.webhookHeaders.signature} and ${Brand.webhookHeaders.timestamp} on payment.captured events.`}
         code={HMAC_NODE}
       />
     </div>

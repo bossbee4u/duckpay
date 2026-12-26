@@ -6,10 +6,12 @@ import httpBrowserClient from '@/lib/httpBrowserClient'
 
 export type LicenseTier = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE'
 export type LicenseStatus = 'UNCLAIMED' | 'ACTIVE' | 'REVOKED' | 'EXPIRED'
+export type MerchantKeyScope = 'STORE_READ' | 'DEVICE_INGEST'
 export type PaymentStatus =
   | 'PARSED'
   | 'CLOUD_PARSED'
   | 'NEEDS_CLOUD_PARSE'
+  | 'QUOTA_LOCKED'
   | 'CLAIMED'
 
 export interface EffectivePlan {
@@ -17,7 +19,8 @@ export interface EffectivePlan {
   limits: {
     tier: LicenseTier
     maxTerminals: number
-    monthlyVerifiedPayments: number | null
+    monthlyCapturedPayments: number | null
+    readApiRequestsPerMinute: number
     hmacWebhooks: boolean
     prioritySupport: boolean
   }
@@ -27,16 +30,20 @@ export interface EffectivePlan {
   isPaid: boolean
 }
 
-export interface MerchantApiKeySummary {
+export interface ScopedKeyItem {
+  id: string
   keyPrefix: string
+  scope: MerchantKeyScope
   label: string
+  deviceId?: string | null
   createdAt: string | null
   lastUsedAt: string | null
 }
 
 export interface LicensingMeResponse {
   plan: EffectivePlan
-  apiKey: MerchantApiKeySummary | null
+  apiKey: ScopedKeyItem | null
+  keys: ScopedKeyItem[]
 }
 
 export interface PaymentTransaction {
@@ -53,8 +60,6 @@ export interface PaymentTransaction {
   rawText: string
   status: PaymentStatus
   postedAt: string
-  claimedAt: string | null
-  claimedByOrderId: string | null
   webhookDispatchedAt: string | null
   createdAt: string
 }
@@ -64,6 +69,8 @@ export interface PaginatedResponse<T> {
   total: number
   page: number
   limit: number
+  quotaLockedCount?: number
+  monthlyCapturedCount?: number
 }
 
 export interface AdminLicenseItem {
@@ -95,6 +102,7 @@ export interface AdminTelemetry {
   payments: {
     totalCaptured: number
     totalClaimed: number
+    quotaLocked?: number
     needsCloudParse: number
     parserRules: number
   }
@@ -132,7 +140,7 @@ export const duckpayKeys = {
   adminParserRules: ['duckpay', 'admin', 'parser-rules'] as const,
 }
 
-// --- Licensing Hooks ---
+// --- Licensing & Scoped Keys Hooks ---
 
 export function useLicensingMe() {
   return useQuery<LicensingMeResponse>({
@@ -159,6 +167,7 @@ export function useActivateLicense() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: duckpayKeys.licensingMe })
+      qc.invalidateQueries({ queryKey: ['duckpay', 'payments'] })
     },
   })
 }
@@ -168,11 +177,49 @@ export function useRotateMerchantApiKey() {
   return useMutation({
     mutationFn: async (payload: { label?: string } = {}) => {
       const { data } = await httpBrowserClient.post<{
+        id: string
         apiKey: string
         keyPrefix: string
+        scope: MerchantKeyScope
         label: string
         createdAt: string
       }>(ApiEndpoints.licensing.rotateApiKey(), payload)
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: duckpayKeys.licensingMe })
+    },
+  })
+}
+
+export function useCreateDeviceKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { label?: string; deviceId?: string } = {}) => {
+      const { data } = await httpBrowserClient.post<{
+        id: string
+        deviceKey: string
+        keyPrefix: string
+        scope: MerchantKeyScope
+        label: string
+        deviceId: string | null
+        createdAt: string
+      }>(ApiEndpoints.licensing.createDeviceKey(), payload)
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: duckpayKeys.licensingMe })
+    },
+  })
+}
+
+export function useRevokeScopedKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await httpBrowserClient.delete(
+        ApiEndpoints.licensing.revokeKey(id)
+      )
       return data
     },
     onSuccess: () => {

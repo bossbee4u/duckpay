@@ -4,7 +4,6 @@ import {
   IsDateString,
   IsIn,
   IsNumber,
-  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -64,9 +63,10 @@ export class IngestPaymentDto {
 }
 
 export class VerifyPaymentDto {
+  @IsOptional()
   @IsString()
   @MaxLength(120)
-  transactionId: string
+  transactionId?: string
 
   @IsOptional()
   @IsString()
@@ -81,11 +81,27 @@ export class VerifyPaymentDto {
   @IsOptional()
   @IsString()
   @MaxLength(120)
-  orderId?: string
+  senderName?: string
+
+  /** ISO date/time reference (used with windowMinutes if from/to omitted) */
+  @IsOptional()
+  @IsDateString()
+  date?: string
 
   @IsOptional()
-  @IsObject()
-  meta?: Record<string, any>
+  @IsDateString()
+  from?: string
+
+  @IsOptional()
+  @IsDateString()
+  to?: string
+
+  /** Symmetric tolerance around `date` in minutes (default 60, max 1440) */
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(1440)
+  windowMinutes?: number
 }
 
 export class PaymentHeartbeatDto {

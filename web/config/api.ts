@@ -74,8 +74,11 @@ export const ApiEndpoints = {
   },
   licensing: {
     me: () => '/licensing/me',
+    keys: () => '/licensing/keys',
     activate: () => '/licensing/activate',
     rotateApiKey: () => '/licensing/api-key/rotate',
+    createDeviceKey: () => '/licensing/device-key/create',
+    revokeKey: (id: string) => `/licensing/keys/${encodeURIComponent(id)}`,
   },
   payments: {
     transactions: () => '/payments/transactions',

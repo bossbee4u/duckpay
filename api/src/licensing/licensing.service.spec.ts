@@ -4,9 +4,12 @@ import {
 } from '@nestjs/common'
 import { Types } from 'mongoose'
 import {
+  LICENSE_ACTIVATED_EVENT,
   LicenseStatus,
   LicenseTier,
+  MerchantKeyScope,
   TIER_DEFAULTS,
+  generateDeviceApiKey,
   generateLicenseKey,
   generateMerchantApiKey,
   hashMerchantApiKey,
@@ -16,13 +19,16 @@ import { LicensingService } from './licensing.service'
 describe('LicensingService', () => {
   const userId = new Types.ObjectId()
 
-  it('generates keys with DuckPay prefixes and SHA-256 hashes', () => {
-    const license = generateLicenseKey()
-    expect(license).toMatch(/^DP-LIVE-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+  it('generates distinct prefixes for licenses, store read keys, and device keys', () => {
+    expect(generateLicenseKey()).toMatch(/^DP-LIVE-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
 
-    const apiKey = generateMerchantApiKey()
-    expect(apiKey).toMatch(/^dp_live_sec_[a-f0-9]{48}$/)
-    expect(hashMerchantApiKey(apiKey)).toHaveLength(64)
+    const storeKey = generateMerchantApiKey()
+    expect(storeKey).toMatch(/^dp_live_sec_[a-f0-9]{48}$/)
+    expect(hashMerchantApiKey(storeKey)).toHaveLength(64)
+
+    const deviceKey = generateDeviceApiKey()
+    expect(deviceKey).toMatch(/^dp_dev_[a-f0-9]{48}$/)
+    expect(deviceKey).not.toBe(storeKey)
   })
 
   it('returns FREE plan defaults when no active license exists', async () => {
@@ -36,7 +42,8 @@ describe('LicensingService', () => {
 
     expect(plan.tier).toBe(LicenseTier.FREE)
     expect(plan.limits.maxTerminals).toBe(1)
-    expect(plan.limits.monthlyVerifiedPayments).toBe(50)
+    expect(plan.limits.monthlyCapturedPayments).toBe(50)
+    expect(plan.limits.readApiRequestsPerMinute).toBe(30)
     expect(plan.isPaid).toBe(false)
   })
 
@@ -55,6 +62,34 @@ describe('LicensingService', () => {
     })
   })
 
+  it('emits LICENSE_ACTIVATED_EVENT when a paid license is claimed', async () => {
+    const emitAsync = jest.fn().mockResolvedValue([])
+    const licenseModel = {
+      findOne: async () => ({
+        licenseKey: 'DP-LIVE-AAAA-BBBB-CCCC',
+        status: LicenseStatus.UNCLAIMED,
+        validityDays: 30,
+      }),
+      findOneAndUpdate: async () => ({
+        licenseKey: 'DP-LIVE-AAAA-BBBB-CCCC',
+        tier: LicenseTier.PRO,
+        status: LicenseStatus.ACTIVE,
+        claimedBy: userId,
+      }),
+    }
+    const service = new LicensingService(
+      licenseModel as any,
+      {} as any,
+      { emitAsync } as any,
+    )
+    await service.activateLicense(userId, 'dp-live-aaaa-bbbb-cccc')
+    expect(emitAsync).toHaveBeenCalledWith(LICENSE_ACTIVATED_EVENT, {
+      userId: userId.toString(),
+      tier: LicenseTier.PRO,
+      licenseKey: 'DP-LIVE-AAAA-BBBB-CCCC',
+    })
+  })
+
   it('prevents claiming a license already claimed by another user', async () => {
     const licenseModel = {
       findOne: async () => ({
@@ -69,20 +104,24 @@ describe('LicensingService', () => {
     ).rejects.toThrow(ConflictException)
   })
 
-  it('stores only hashed merchant API key on rotation and revokes prior keys', async () => {
+  it('stores only hashed keys with explicit STORE_READ and DEVICE_INGEST scopes', async () => {
     const updateMany = jest.fn().mockResolvedValue({})
-    let createdDoc: any
+    const createdDocs: any[] = []
     const create = jest.fn(async (doc) => {
-      createdDoc = doc
-      return { ...doc, createdAt: new Date() }
+      createdDocs.push(doc)
+      return { ...doc, _id: new Types.ObjectId(), createdAt: new Date() }
     })
     const service = new LicensingService({} as any, { updateMany, create } as any)
-    const result = await service.rotateMerchantApiKey(userId, 'Checkout')
 
+    const storeRes = await service.rotateMerchantApiKey(userId, 'Store Read')
     expect(updateMany).toHaveBeenCalled()
-    expect(result.apiKey.startsWith('dp_live_sec_')).toBe(true)
-    expect(createdDoc.keyHash).toBe(hashMerchantApiKey(result.apiKey))
-    expect(createdDoc).not.toHaveProperty('apiKey')
-    expect(TIER_DEFAULTS[LicenseTier.PRO].monthlyVerifiedPayments).toBeNull()
+    expect(storeRes.scope).toBe(MerchantKeyScope.STORE_READ)
+    expect(createdDocs[0].keyHash).toBe(hashMerchantApiKey(storeRes.apiKey))
+
+    const devRes = await service.createDeviceKey(userId, { label: 'Pixel 7' })
+    expect(devRes.scope).toBe(MerchantKeyScope.DEVICE_INGEST)
+    expect(devRes.deviceKey.startsWith('dp_dev_')).toBe(true)
+    expect(createdDocs[1].keyHash).toBe(hashMerchantApiKey(devRes.deviceKey))
+    expect(TIER_DEFAULTS[LicenseTier.PRO].monthlyCapturedPayments).toBeNull()
   })
 })

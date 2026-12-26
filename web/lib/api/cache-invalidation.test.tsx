@@ -18,7 +18,6 @@ import { queryKeys } from './query-keys'
 import { useSendSms } from './hooks'
 import VerifyEmailAlert from '@/app/(app)/dashboard/(components)/alerts/verify-email-alert'
 import GenerateApiKey from '@/app/(app)/dashboard/(components)/api-keys/generate-api-key'
-import { useBulkSend } from '@/app/(app)/dashboard/(components)/bulk-send/use-bulk-send'
 
 const url = (path: string) => `${API_BASE_URL}${path.split('?')[0]}`
 
@@ -213,26 +212,5 @@ describe('cache invalidation', () => {
         queryKeys.deviceMessages('all', { type: 'all', page: 1, limit: 20 })
       )?.isInvalidated
     ).toBe(true)
-  })
-
-  it('a bulk send refreshes the same caches as a single send', async () => {
-    server.use(
-      http.post(url(ApiEndpoints.gateway.sendBulkSMS()), () =>
-        HttpResponse.json({ data: { success: true } })
-      )
-    )
-
-    primeSendCaches(queryClient)
-    const invalidatedKeys = recordInvalidations(queryClient)
-
-    const { result } = renderHook(() => useBulkSend(), {
-      wrapper: hookWrapper(queryClient),
-    })
-
-    act(() => result.current.setDeviceId(deviceId))
-    act(() => result.current.sendBulk())
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    await expectSendKeysInvalidated(invalidatedKeys)
   })
 })

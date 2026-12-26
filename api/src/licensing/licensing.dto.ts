@@ -18,3 +18,15 @@ export class RotateMerchantApiKeyDto {
   @MaxLength(80)
   label?: string
 }
+
+export class CreateDeviceKeyDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  label?: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  deviceId?: string
+}

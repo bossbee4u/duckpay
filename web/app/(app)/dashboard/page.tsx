@@ -5,26 +5,22 @@ import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import {
   ArrowRight,
-  ArrowUpRightIcon,
   KeyRound,
+  Lock,
   Plus,
-  Send,
+  Wallet,
   Webhook,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import DeviceList from './(components)/devices/device-list'
-import Overview from './(components)/overview'
-import ApiKeys from './(components)/api-keys/api-keys'
-import GenerateApiKey, {
-  type GenerateApiKeyHandle,
-} from './(components)/api-keys/generate-api-key'
 import AddDeviceDialog, {
   type AddDeviceHandle,
 } from './(components)/devices/add-device-dialog'
-import { useWebhooks } from '@/lib/api'
+import DuckPaySetupChecklist from './(components)/get-started/duckpay-setup-checklist'
+import { useDevices, useWebhooks } from '@/lib/api'
+import { useLicensingMe, usePaymentTransactions } from '@/lib/api/duckpay'
 
-// Compact path to webhooks: it left the mobile tab bar and its management
-// section moved to /dashboard/webhooks, so Home keeps a discoverable link.
 function WebhooksSummaryRow() {
   const { data: webhooks } = useWebhooks()
   const activeCount = webhooks?.filter((w) => w.isActive).length ?? 0
@@ -41,8 +37,8 @@ function WebhooksSummaryRow() {
         <p className='text-sm font-medium'>Webhooks</p>
         <p className='truncate text-xs text-muted-foreground'>
           {activeCount > 0
-            ? `${activeCount} active webhook${activeCount === 1 ? '' : 's'}`
-            : 'Get notified at your endpoints when SMS events happen'}
+            ? `${activeCount} active webhook${activeCount === 1 ? '' : 's'} for payment.captured`
+            : 'Optional: receive HMAC-signed payment.captured webhooks for dual-side verification'}
         </p>
       </div>
       <ArrowRight className='h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5' />
@@ -52,19 +48,19 @@ function WebhooksSummaryRow() {
 
 export default function DashboardPage() {
   const { data: session } = useSession()
-  const apiKeyFlowRef = useRef<GenerateApiKeyHandle>(null)
   const addDeviceRef = useRef<AddDeviceHandle>(null)
+  const { data: licensing } = useLicensingMe()
+  const { data: devices } = useDevices()
+  const { data: payments } = usePaymentTransactions({ limit: 5 })
+
+  const plan = licensing?.plan
+  const quotaLocked = payments?.quotaLockedCount ?? 0
+  const monthlyCaptured = payments?.monthlyCapturedCount ?? 0
+  const monthlyLimit = plan?.limits.monthlyCapturedPayments
 
   return (
     <div className='flex-1 space-y-6 p-4 sm:p-6 md:p-8'>
-      {/* Two separate flows on purpose. "Add device" walks through installing
-          the app and granting permissions before it ever mentions an API key,
-          matching the button in the Registered Devices card. "New API key"
-          goes straight to key generation, which is what that phrasing asks
-          for. Previously both opened the key modal, so a new user who clicked
-          Add device was handed an API key with no explanation. */}
       <AddDeviceDialog ref={addDeviceRef} />
-      <GenerateApiKey ref={apiKeyFlowRef} showTrigger={false} />
 
       <div className='flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-4'>
         <div className='space-y-1'>
@@ -72,21 +68,19 @@ export default function DashboardPage() {
             Welcome back, {session?.user?.name?.split(' ')[0] || 'there'}
           </h2>
           <p className='hidden text-sm text-muted-foreground md:block'>
-            Here's what's happening with your SMS gateway
+            Manage your payment collector devices, read-only store API keys, and webhooks
           </p>
         </div>
 
-        {/* Mobile keeps two large actions; Add device and New API key move
-            into the section headers below. */}
         <div className='grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center'>
           <Button
             asChild
             size='sm'
             className='max-md:h-12 max-md:rounded-xl max-md:text-sm'
           >
-            <Link href='/dashboard/messaging'>
-              <Send className='h-4 w-4' />
-              Send SMS
+            <Link href='/dashboard/payments'>
+              <Wallet className='h-4 w-4' />
+              Payments
             </Link>
           </Button>
           <Button
@@ -96,44 +90,88 @@ export default function DashboardPage() {
             onClick={() => addDeviceRef.current?.open()}
           >
             <Plus className='h-4 w-4' />
-            Add device
+            Link device
           </Button>
           <Button
+            asChild
             variant='outline'
             size='sm'
-            className='hidden md:inline-flex'
-            onClick={() => apiKeyFlowRef.current?.open()}
+            className='max-md:h-12 max-md:rounded-xl max-md:text-sm'
           >
-            <KeyRound className='h-4 w-4' />
-            New API key
-          </Button>
-          <Button
-            variant='ghost'
-            size='sm'
-            className='max-md:h-12 max-md:rounded-xl max-md:border max-md:border-input max-md:bg-card max-md:text-sm'
-            onClick={() => window.open(
-                'https://textbee.dev/quickstart',
-                '_blank',
-                'noopener,noreferrer'
-              )}
-          >
-            <ArrowUpRightIcon className='h-4 w-4' />
-            Quick Start
+            <Link href='/dashboard/account/billing'>
+              <KeyRound className='h-4 w-4' />
+              API Keys
+            </Link>
           </Button>
         </div>
       </div>
 
-      <div className='space-y-6'>
-        {/* Onboarding, quota usage, then all-time totals. */}
-        <Overview />
-
-        <div className='grid gap-6 md:grid-cols-2'>
-          <DeviceList />
-          <ApiKeys />
-        </div>
-
-        <WebhooksSummaryRow />
+      {/* Compact DuckPay Overview */}
+      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+        <Card>
+          <CardHeader className='pb-2'>
+            <CardTitle className='text-xs font-medium text-muted-foreground'>
+              Current Plan
+            </CardTitle>
+          </CardHeader>
+          <CardContent className='text-2xl font-semibold'>
+            {plan?.tier ?? 'FREE'}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className='pb-2'>
+            <CardTitle className='text-xs font-medium text-muted-foreground'>
+              Captured This Month
+            </CardTitle>
+          </CardHeader>
+          <CardContent className='text-2xl font-semibold tabular-nums'>
+            {monthlyCaptured}
+            {monthlyLimit !== null && monthlyLimit !== undefined ? (
+              <span className='text-sm font-normal text-muted-foreground'>
+                {' '}
+                / {monthlyLimit}
+              </span>
+            ) : (
+              <span className='text-sm font-normal text-muted-foreground'>
+                {' '}
+                / ∞
+              </span>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className='pb-2'>
+            <CardTitle className='text-xs font-medium text-muted-foreground'>
+              Collector Devices
+            </CardTitle>
+          </CardHeader>
+          <CardContent className='text-2xl font-semibold tabular-nums'>
+            {devices?.length ?? 0}
+            <span className='text-sm font-normal text-muted-foreground'>
+              {' '}
+              / {plan?.limits.maxTerminals ?? 1}
+            </span>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className='pb-2'>
+            <CardTitle className='text-xs font-medium text-muted-foreground'>
+              Quota Locked
+            </CardTitle>
+          </CardHeader>
+          <CardContent className='flex items-center gap-2 text-2xl font-semibold tabular-nums'>
+            {quotaLocked > 0 && <Lock className='h-4 w-4 text-primary' />}
+            {quotaLocked}
+          </CardContent>
+        </Card>
       </div>
+
+      {/* Customized Setup Checklist + 1-click AI Agent Prompt */}
+      <DuckPaySetupChecklist />
+
+      <DeviceList />
+
+      <WebhooksSummaryRow />
     </div>
   )
 }

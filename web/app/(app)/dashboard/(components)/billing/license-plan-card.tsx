@@ -1,7 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { KeyRound, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  KeyRound,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
 import { CopyButton } from '@/components/shared/copy-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,7 +23,9 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import {
   useActivateLicense,
+  useCreateDeviceKey,
   useLicensingMe,
+  useRevokeScopedKey,
   useRotateMerchantApiKey,
 } from '@/lib/api/duckpay'
 import { apiErrorMessage } from '@/lib/utils/errorHandler'
@@ -27,13 +35,19 @@ export default function LicensePlanCard() {
   const { data, isLoading } = useLicensingMe()
   const activate = useActivateLicense()
   const rotateKey = useRotateMerchantApiKey()
+  const createDeviceKey = useCreateDeviceKey()
+  const revokeKey = useRevokeScopedKey()
 
   const [licenseKey, setLicenseKey] = useState('')
   const [businessName, setBusinessName] = useState('')
-  const [revealedKey, setRevealedKey] = useState<string | null>(null)
+  const [revealedStoreKey, setRevealedStoreKey] = useState<string | null>(null)
+  const [deviceLabel, setDeviceLabel] = useState('')
+  const [revealedDeviceKey, setRevealedDeviceKey] = useState<string | null>(null)
 
   const plan = data?.plan
-  const apiKey = data?.apiKey
+  const keys = data?.keys ?? []
+  const storeKeys = keys.filter((k) => k.scope === 'STORE_READ')
+  const deviceKeys = keys.filter((k) => k.scope === 'DEVICE_INGEST')
 
   const handleActivate = (e: React.FormEvent) => {
     e.preventDefault()
@@ -47,7 +61,7 @@ export default function LicensePlanCard() {
         onSuccess: (res) => {
           toast({
             title: 'License activated',
-            description: `Your account is now on ${res.tier} (${res.maxTerminals} devices).`,
+            description: `Your account is now on ${res.tier} (${res.maxTerminals} devices). Any locked payments are now unlocked.`,
           })
           setLicenseKey('')
         },
@@ -62,26 +76,62 @@ export default function LicensePlanCard() {
     )
   }
 
-  const handleRotateKey = () => {
+  const handleRotateStoreKey = () => {
     rotateKey.mutate(
-      { label: 'Primary Merchant Key' },
+      { label: 'Store Read-Only Key' },
       {
         onSuccess: (res) => {
-          setRevealedKey(res.apiKey)
+          setRevealedStoreKey(res.apiKey)
           toast({
-            title: 'Merchant API key rotated',
-            description: 'Copy this key now — it will not be shown again.',
+            title: 'Store API key generated',
+            description: 'Copy this read-only key now — it will not be shown again.',
           })
         },
         onError: (err) => {
           toast({
-            title: 'Rotation failed',
+            title: 'Generation failed',
             description: apiErrorMessage(err),
             variant: 'destructive',
           })
         },
       }
     )
+  }
+
+  const handleCreateDeviceKey = (e: React.FormEvent) => {
+    e.preventDefault()
+    createDeviceKey.mutate(
+      { label: deviceLabel.trim() || 'Android Collector' },
+      {
+        onSuccess: (res) => {
+          setRevealedDeviceKey(res.deviceKey)
+          setDeviceLabel('')
+          toast({
+            title: 'Device key created',
+            description: 'Copy this dp_dev_* key into your Android collector app.',
+          })
+        },
+        onError: (err) => {
+          toast({
+            title: 'Creation failed',
+            description: apiErrorMessage(err),
+            variant: 'destructive',
+          })
+        },
+      }
+    )
+  }
+
+  const handleRevoke = (id: string) => {
+    revokeKey.mutate(id, {
+      onSuccess: () => toast({ title: 'Key revoked' }),
+      onError: (err) =>
+        toast({
+          title: 'Failed to revoke key',
+          description: apiErrorMessage(err),
+          variant: 'destructive',
+        }),
+    })
   }
 
   return (
@@ -98,7 +148,7 @@ export default function LicensePlanCard() {
             </Badge>
           </div>
           <CardDescription>
-            Every account starts on Free and can upgrade anytime with a DuckPay license key.
+            Free includes 1 device, 50 captured payments/month (extra payments are stored safely as QUOTA_LOCKED), and 30 req/min read-only API calls.
           </CardDescription>
         </CardHeader>
         <CardContent className='grid gap-3 text-sm sm:grid-cols-3'>
@@ -109,19 +159,16 @@ export default function LicensePlanCard() {
             </p>
           </div>
           <div className='rounded-lg border bg-muted/40 p-3'>
-            <p className='text-xs text-muted-foreground'>Verified Payments / mo</p>
+            <p className='text-xs text-muted-foreground'>Captured / mo</p>
             <p className='mt-1 text-lg font-semibold tabular-nums'>
-              {plan?.limits.monthlyVerifiedPayments ?? 'Unlimited'}
+              {plan?.limits.monthlyCapturedPayments ?? 'Unlimited'}
             </p>
           </div>
           <div className='rounded-lg border bg-muted/40 p-3'>
-            <p className='text-xs text-muted-foreground'>Expires</p>
-            <p className='mt-1 text-sm font-medium'>
-              {plan?.expiresAt
-                ? new Date(plan.expiresAt).toLocaleDateString()
-                : plan?.isPaid
-                  ? 'Never'
-                  : 'Free Forever'}
+            <p className='text-xs text-muted-foreground'>Store API Limit</p>
+            <p className='mt-1 text-lg font-semibold tabular-nums'>
+              {plan?.limits.readApiRequestsPerMinute ?? 30}
+              <span className='text-xs font-normal text-muted-foreground'> /min</span>
             </p>
           </div>
         </CardContent>
@@ -134,7 +181,7 @@ export default function LicensePlanCard() {
             <CardTitle>Activate License Key</CardTitle>
           </div>
           <CardDescription>
-            Enter a <code className='font-mono text-xs'>DP-LIVE-XXXX-XXXX-XXXX</code> key to unlock Pro or Enterprise quotas.
+            Enter a <code className='font-mono text-xs'>DP-LIVE-XXXX-XXXX-XXXX</code> key to upgrade quotas and unlock any locked payments automatically.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -165,54 +212,139 @@ export default function LicensePlanCard() {
         </CardContent>
       </Card>
 
-      <Card>
+      {/* Read-Only Store API Keys */}
+      <Card id='store-keys'>
         <CardHeader>
-          <div className='flex items-center gap-2'>
-            <KeyRound className='h-5 w-5 text-primary' />
-            <CardTitle>Merchant API Key</CardTitle>
+          <div className='flex items-center justify-between gap-2'>
+            <div className='flex items-center gap-2'>
+              <KeyRound className='h-5 w-5 text-primary' />
+              <CardTitle>Read-Only Store API Key</CardTitle>
+            </div>
+            <Badge variant='outline'>STORE_READ</Badge>
           </div>
           <CardDescription>
-            Used by your backend to call <code className='font-mono text-xs'>POST /payments/verify</code> and <code className='font-mono text-xs'>GET /payments/check</code>. Stored SHA-256 hashed only.
+            For your store backend only (<code className='font-mono text-xs'>dp_live_sec_*</code>). Can verify & read transactions — cannot ingest payments or manage devices.
           </CardDescription>
         </CardHeader>
         <CardContent className='space-y-4'>
-          {apiKey && (
-            <div className='flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-sm'>
+          {storeKeys.map((k) => (
+            <div
+              key={k.id}
+              className='flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-sm'
+            >
               <div>
-                <p className='font-mono text-xs font-medium'>{apiKey.keyPrefix}</p>
+                <p className='font-mono text-xs font-medium'>{k.keyPrefix}</p>
                 <p className='text-xs text-muted-foreground'>
-                  {apiKey.lastUsedAt
-                    ? `Last used ${new Date(apiKey.lastUsedAt).toLocaleString()}`
+                  {k.label} ·{' '}
+                  {k.lastUsedAt
+                    ? `Last used ${new Date(k.lastUsedAt).toLocaleString()}`
                     : 'Not used yet'}
                 </p>
               </div>
-              <Badge variant='outline'>Active</Badge>
+              <Button
+                variant='ghost'
+                size='icon'
+                aria-label='Revoke store key'
+                onClick={() => handleRevoke(k.id)}
+              >
+                <Trash2 className='h-4 w-4 text-destructive' />
+              </Button>
             </div>
-          )}
+          ))}
 
-          {revealedKey && (
+          {revealedStoreKey && (
             <div className='space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3'>
               <p className='text-xs font-medium text-primary'>
-                Copy your new API key now — it cannot be retrieved later:
+                Copy your read-only Store API key now — it cannot be retrieved later:
               </p>
               <div className='flex items-center justify-between gap-2 rounded bg-background px-3 py-2 font-mono text-xs'>
-                <span className='break-all'>{revealedKey}</span>
-                <CopyButton value={revealedKey} label='API key' />
+                <span className='break-all'>{revealedStoreKey}</span>
+                <CopyButton value={revealedStoreKey} label='Store API key' />
               </div>
             </div>
           )}
 
           <Button
             variant='outline'
-            onClick={handleRotateKey}
+            onClick={handleRotateStoreKey}
             disabled={rotateKey.isPending}
           >
             {rotateKey.isPending
               ? 'Generating…'
-              : apiKey
-                ? 'Rotate API Key'
-                : 'Generate API Key'}
+              : storeKeys.length > 0
+                ? 'Rotate Store API Key'
+                : 'Create Store API Key'}
           </Button>
+        </CardContent>
+      </Card>
+
+      {/* Scoped Device Ingest Keys */}
+      <Card id='device-keys'>
+        <CardHeader>
+          <div className='flex items-center justify-between gap-2'>
+            <div className='flex items-center gap-2'>
+              <Smartphone className='h-5 w-5 text-primary' />
+              <CardTitle>Android Device Keys</CardTitle>
+            </div>
+            <Badge variant='outline'>DEVICE_INGEST</Badge>
+          </div>
+          <CardDescription>
+            For linked collector phones only (<code className='font-mono text-xs'>dp_dev_*</code>). Can ingest wallet notifications & send heartbeats — cannot read transaction history.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className='space-y-4'>
+          {deviceKeys.map((k) => (
+            <div
+              key={k.id}
+              className='flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-sm'
+            >
+              <div>
+                <p className='font-mono text-xs font-medium'>{k.keyPrefix}</p>
+                <p className='text-xs text-muted-foreground'>
+                  {k.label} ·{' '}
+                  {k.lastUsedAt
+                    ? `Last used ${new Date(k.lastUsedAt).toLocaleString()}`
+                    : 'Not used yet'}
+                </p>
+              </div>
+              <Button
+                variant='ghost'
+                size='icon'
+                aria-label='Revoke device key'
+                onClick={() => handleRevoke(k.id)}
+              >
+                <Trash2 className='h-4 w-4 text-destructive' />
+              </Button>
+            </div>
+          ))}
+
+          {revealedDeviceKey && (
+            <div className='space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3'>
+              <p className='text-xs font-medium text-primary'>
+                Copy this Device Key into your Android collector app now:
+              </p>
+              <div className='flex items-center justify-between gap-2 rounded bg-background px-3 py-2 font-mono text-xs'>
+                <span className='break-all'>{revealedDeviceKey}</span>
+                <CopyButton value={revealedDeviceKey} label='Device key' />
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleCreateDeviceKey} className='flex gap-2'>
+            <Input
+              placeholder='Device label (e.g. Shop Phone 1)'
+              value={deviceLabel}
+              onChange={(e) => setDeviceLabel(e.target.value)}
+            />
+            <Button
+              type='submit'
+              variant='outline'
+              disabled={createDeviceKey.isPending}
+              className='shrink-0'
+            >
+              {createDeviceKey.isPending ? 'Creating…' : 'Create Device Key'}
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </div>

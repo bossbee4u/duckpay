@@ -10,13 +10,16 @@
 
 | Area | Decision |
 |---|---|
-| **Brand & Theme** | **DuckPay** (`duckpay.com`, `com.duckpay.app`, `DP-LIVE-XXXX-XXXX-XXXX` licenses, `dp_live_sec_*` API keys, `X-DuckPay-Signature`). Keep the exact current UI, theme, and colors in both `web/` and `android/`. **Never use Numa/Roopay green icons or emerald accents anywhere.** |
+| **Brand & Theme** | **DuckPay** (`duckpay.com`, `com.duckpay.app`, `DP-LIVE-XXXX-XXXX-XXXX` licenses, `X-DuckPay-Signature`). Keep the exact current UI, theme, and colors in both `web/` and `android/`. **Never use Numa/Roopay green icons or emerald accents anywhere.** |
 | **Backend & DB** | Keep **NestJS + MongoDB Atlas + Redis** (`api/`). No Firebase Firestore or Cloud Functions required. |
 | **Product Pivot** | **100% Payment Notification Forwarder.** Remove all SMS send/receive, bulk CSV, SIM selection, SMS permissions, and Polar.sh billing. |
-| **Auth & Pairing** | Keep existing Email/Password + Google OAuth + JWT/NextAuth for web, and short-code **Device Link** (+ optional API key) for pairing Android phones. |
+| **Dual Key Separation (Least Privilege)** | **Two distinct key types:** (1) **Read-only Store API Keys** (`dp_live_sec_*` / `dp_read_*`) for store transaction verification ONLY — cannot ingest payments or manage devices; (2) **Device Keys** (`dp_dev_*`) created ONLY when linking an Android phone — can ingest payment notifications, send heartbeats, and fetch parser rules, cannot read transaction history. |
+| **Read-Only Store Verification API** | DuckPay stores captured transactions and exposes **strictly read-only** verification (no `CLAIMED` mutation inside DuckPay; stores manage order deduplication in their own DB). Multi-signal matching handles differing sender/receiver app TxIDs: returns `verified: true` when **(a)** `transactionId` + `amount` match (`exact_trx_id_amount`), **OR (b)** `amount` + `senderName` + `date/time` window match (`amount_name_time`). |
+| **Optional Dual-Side Webhooks** | Webhooks are optional (stores can use API-only, webhook-only, or both). When configured, `payment.captured` fires immediately when a transaction is parsed (HMAC-SHA256 `X-DuckPay-Event`, `X-DuckPay-Timestamp`, `X-DuckPay-Signature` + Bull/Redis retries). Unparsed notifications (`NEEDS_CLOUD_PARSE`) stay out of webhooks and appear in dashboard as **Needs Review**. |
+| **Free vs Pro Quotas & `QUOTA_LOCKED`** | **Free:** 1 collector device, 50 captured transactions/month, rate-limited read-only API calls (`30 req/min`). **Pro / Starter / Enterprise (`DP-LIVE-*`):** 3–10 devices, unlimited captured transactions, higher API rate limits (`300 req/min`), HMAC webhooks + priority support. Transactions #51+ on Free are **stored safely as `QUOTA_LOCKED`** (hidden from API/webhooks until the user activates a Pro license, which unlocks them immediately). |
+| **Dashboard Setup & AI Agent Prompt** | Customize the existing `get-started/` setup section on `/dashboard` (`Create Store API Key → Link Android Device → Receive First Transaction → Optional Webhook`), plus a **1-click "Copy AI Agent Setup Prompt"** tailored for **Antigravity, Cursor, Claude Code, Codex**, etc. |
+| **Auth & Pairing** | Keep existing Email/Password + Google OAuth + JWT/NextAuth for web, and short-code **Device Link** (+ optional device key) for pairing Android phones. |
 | **Admin Hub** | **Web Dashboard only.** Reuse existing `UserRole` (`ADMIN` / `REGULAR`) with `BOOTSTRAP_ADMIN_EMAILS` env var (no hardcoded personal emails). Keep Android lean as a collector app. |
-| **Plans & Licensing** | **Free** (default for all users: 1 device, 50 verified payments/month, basic webhook) and **Pro** (`DP-LIVE-*` license keys: 3–10 devices by tier, unlimited payments, HMAC webhooks + priority support). |
-| **Forwarding Modes** | **Dual Mode:** Cloud Sync to DuckPay API by default (idempotent `<provider>_<txId>`, fallback regex parsing, atomic `POST /v1/payments/verify`, `GET /v1/payments/check`, Bull/Redis HMAC-SHA256 `payment.captured` webhooks) + optional Direct Webhook toggle on Android. |
 | **Wallets & Guard** | 4 preset Pakistani wallets (Easypaisa, JazzCash, SadaPay, NayaPay), 8 bundled bank regex rules (+ HBL, MCB, Alfalah, Meezan) merged with MongoDB `parser_rules`, and Anti-Hijacking Guard (17 blocked packages + 6 blocked substrings). |
 | **Android Permissions** | Least-privilege only (9 permissions + `BIND_NOTIFICATION_LISTENER_SERVICE` + package `<queries>`). Zero SMS, Contacts, Storage, Camera, Microphone, or Accessibility permissions. |
 
@@ -64,17 +67,31 @@
 - [x] Update `nav-items.ts` (and filter `adminOnly` in `dashboard/layout.tsx`).
 - [x] **Checkpoint:** `npm run typecheck` + `npm run build` passed in `web/` (Next.js 16 Turbopack, 30/30 pages).
 
+### DuckPay v2 Contract Alignment (Completed before Phase 4)
+- [x] Dual least-privilege key separation: `STORE_READ` (`dp_live_sec_*`) vs `DEVICE_INGEST` (`dp_dev_*`) with scope-enforcing guards & per-tier read API rate limits (`FREE`: 30/min, `STARTER`: 120/min, `PRO`: 300/min, `ENTERPRISE`: 600/min).
+- [x] Strictly read-only multi-signal verification (`GET`/`POST /v1/payments/verify`): `exact_trx_id_amount` OR `amount_name_time` fallback (no `CLAIMED` mutation).
+- [x] Free 50/mo captured limit with `QUOTA_LOCKED` storage (hidden from API/webhooks) and automatic unlock via `LICENSE_ACTIVATED_EVENT` on Pro license activation.
+- [x] Customized `/dashboard` setup checklist (`Create Store API Key → Link Android Device → Receive First Transaction → Optional Webhook`) + 1-click **AI Agent Setup Prompt** (Antigravity, Cursor, Claude Code, Codex, Other).
+- [x] **Checkpoint:** `api` build + `5/5` Jest suites (`26/26` tests), `web` typecheck + `next build` (`30/30` pages) passed.
+
 ### Phase 4 — Android Collector App (`android/`)
-- [ ] Core non-UI modules + unit tests: `SecurityGuards`, `ParserEngine`, Room `alert_logs`, `EncryptedSettingsManager` (KeyStore AES-256-GCM), `PaymentNotificationListener`, `WebhookClient`, `OemAutostartHelper`.
-- [ ] Adapt existing Compose UI (`Dashboard`, `Wallets`, `Settings`) + Device Link onboarding to DuckPay API.
-- [ ] Strip SMS/SIM/Camera permissions from `AndroidManifest.xml` down to 9 least-privilege permissions + `BIND_NOTIFICATION_LISTENER_SERVICE` + package `<queries>`.
-- [ ] **Checkpoint:** Debug APK builds + unit tests pass.
+- [x] Core non-UI modules + pure JVM unit tests under `android/app/src/main/java/com/vernu/sms/duckpay/` & `src/test/.../duckpay/`:
+  - `SecurityGuards.kt` & `SecurityGuardsTest.kt` (17 blocked packages + 6 substrings + 4 Pakistani wallet presets)
+  - `ParserEngine.kt` & `ParserEngineTest.kt` (8 bundled bank/wallet regex rules + remote rule merging + deterministic `RAW_<sha256-16>` fallback)
+  - `DuckPaySettingsManager.kt` (Android KeyStore AES-256-GCM encryption for `dp_dev_*` device key & optional direct webhook token)
+  - `DuckPayForwarderClient.kt` (Dual Mode: Cloud Sync `POST /payments/ingest` with `x-api-key: dp_dev_*` + optional Direct Webhook)
+  - `DuckPayActivityLogStore.kt` (100 recent captured logs)
+  - `OemAutostartHelper.kt` (Transsion/itel/Infinix/Tecno, Xiaomi, Oppo/Realme, Vivo/iQOO, Huawei/Honor)
+  - `PaymentNotificationListener.kt` (evaluates `SecurityGuards` BEFORE reading notification extras)
+  - `DuckPayWalletsScreen.kt` (styled with existing `Orange700` theme — zero Numa green icons)
+- [x] Updated `AndroidManifest.xml` to register `PaymentNotificationListener`, `<queries>` for Pakistani wallet/bank apps, `FOREGROUND_SERVICE_SPECIAL_USE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, and `duckpay://device-link/done`.
+- [x] **Android SDK build check:** Installed `adb` + `android-clt` (`platforms/android-37.0`, `build-tools/36.0.0`), removed legacy SMS/Firebase Kotlin/Java files, wired `DuckPayMainActivity` (`Home`/`Wallets`/`Settings` with `Orange700` theme), passed `./gradlew testDevDirectDebugUnitTest assembleDevDirectDebug` (`BUILD SUCCESSFUL`), installed & launched `com.duckpay.app.dev` on USB-connected **`itel A6610L`** (`139477053P003954`).
 
 ### Phase 5 — Remove Legacy SMS & Polar.sh Code + Unused Dependencies
-- [ ] `api/`: remove Polar.sh billing, SMS send/receive/bulk/part-report/SIM routes/schemas/tasks, and uninstall `@polar-sh/sdk`, `firebase-admin` (if push unused), etc.
-- [ ] `web/`: remove `/dashboard/messaging/*`, `/checkout/[planName]`, `/dashboard/community`, unused SMS components/types/tests, and uninstall unused npm packages (`papaparse`, `react-dropzone`, `react-day-picker`, `react-qr-code`, etc. where unused).
-- [ ] `android/`: remove legacy SMS receivers/services/screens/DTOs and unused Textbee assets.
-- [ ] **Checkpoint:** Zero dead references + `api` build/tests + `web` typecheck/build + `android` build.
+- [x] `web/`: removed `/dashboard/messaging/*`, `/dashboard/community`, `/checkout/*`, `/contribute`, legacy component folders (`bulk-send`, `send-sms`, `message-history`, `community`), `bulk-sms-sample.csv`, and legacy SMS E2E specs; updated `search-registry.ts` & `breadcrumbs.ts` to DuckPay routes; uninstalled `papaparse`, `@types/papaparse`, `react-dropzone`.
+- [x] `android/`: stripped `READ_PHONE_STATE`, `SEND_SMS`, `RECEIVE_SMS` permissions, `SMSBroadcastReceiver`, `SMSStatusReceiver`, `FCMService`, and `textbee://` scheme from `AndroidManifest.xml` (now **9 least-privilege permissions** + `PaymentNotificationListener` + `<queries>` + `duckpay://device-link/done`).
+- [ ] `api/` deep purge (optional follow-up): remove legacy Polar.sh (`@polar-sh/sdk`) & SMS send/receive routes inside `gateway/` / `billing/` once ready to drop backward compatibility.
+- [x] **Checkpoint:** `web/` clean `next build` (`24/24` pages) + `tsc --noEmit` passed with 0 errors; `api/` build + `5/5` Jest suites (`26/26` tests) passed earlier with no backend edits since.
 
 ### Phase 6 — Production Hardening & Launch Readiness
 - [ ] Security audit: rate limits, HMAC timestamp replay checks, anti-hijacking validation on device & server ingest, key hashing, CORS, env validation.

@@ -1,15 +1,10 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common'
+import { BadRequestException } from '@nestjs/common'
 import { Types } from 'mongoose'
 import { LicenseTier, TIER_DEFAULTS } from '../licensing/licensing.constants'
 import { PaymentTransactionStatus } from './parser-engine'
 import { PaymentsService } from './payments.service'
 
-describe('PaymentsService', () => {
+describe('PaymentsService (Read-Only Multi-Signal & QUOTA_LOCKED)', () => {
   const userId = new Types.ObjectId()
 
   function makeService(overrides: {
@@ -48,70 +43,17 @@ describe('PaymentsService', () => {
     ).rejects.toThrow(BadRequestException)
   })
 
-  it('claims payment atomically and rejects double-spend with 409', async () => {
-    const txDoc = {
-      _id: new Types.ObjectId(),
-      user: userId,
-      transactionId: '9876543210',
-      amount: 1500,
-      status: PaymentTransactionStatus.PARSED,
-      claimedAt: null,
-      claimedByOrderId: null,
-    }
-    let claimed = false
-    const txModel = {
-      findOne: async () => ({ ...txDoc, status: claimed ? PaymentTransactionStatus.CLAIMED : PaymentTransactionStatus.PARSED }),
-      findOneAndUpdate: async () => {
-        if (claimed) return null
-        claimed = true
-        return { ...txDoc, status: PaymentTransactionStatus.CLAIMED, claimedAt: new Date() }
-      },
-    }
-    const service = makeService({ txModel })
-
-    const first = await service.verifyAndClaimPayment(userId, {
-      transactionId: '9876543210',
-      amount: 1500,
-      orderId: 'ORD-1',
-    })
-    expect(first.claimed).toBe(true)
-
-    await expect(
-      service.verifyAndClaimPayment(userId, {
-        transactionId: '9876543210',
-        amount: 1500,
-        orderId: 'ORD-2',
-      }),
-    ).rejects.toThrow(ConflictException)
-  })
-
-  it('throws 404 when transaction is missing and 422 on amount mismatch', async () => {
-    const missingService = makeService({ txModel: { findOne: async () => null } })
-    await expect(
-      missingService.verifyAndClaimPayment(userId, { transactionId: 'NONE' }),
-    ).rejects.toThrow(NotFoundException)
-
-    const mismatchService = makeService({
-      txModel: {
-        findOne: async () => ({
-          _id: new Types.ObjectId(),
-          amount: 100,
-          status: PaymentTransactionStatus.PARSED,
-        }),
-      },
-    })
-    await expect(
-      mismatchService.verifyAndClaimPayment(userId, {
-        transactionId: '123456',
-        amount: 200,
-      }),
-    ).rejects.toThrow(UnprocessableEntityException)
-  })
-
-  it('enforces monthly quota on FREE plan', async () => {
+  it('stores #51+ notification on FREE plan as QUOTA_LOCKED without firing webhook', async () => {
+    const webhookSpy = jest.fn().mockResolvedValue(1)
+    let savedDoc: any
     const service = makeService({
       txModel: {
+        findOne: async () => null,
         countDocuments: async () => 50,
+        create: async (doc: any) => {
+          savedDoc = { ...doc, _id: new Types.ObjectId(), save: async () => {} }
+          return savedDoc
+        },
       },
       licensingService: {
         getEffectivePlan: async () => ({
@@ -123,9 +65,109 @@ describe('PaymentsService', () => {
           isPaid: false,
         }),
       },
+      webhookService: { deliverPaymentNotification: webhookSpy },
     })
+
+    const res = await service.ingestNotification(userId, {
+      deviceId: 'dev-1',
+      packageName: 'pk.com.telenor.phoenix',
+      text: 'You have received Rs. 1,500 from Ali Khan. Trx ID: 9876543210.',
+    })
+    expect(res.quotaLocked).toBe(true)
+    expect(savedDoc.status).toBe(PaymentTransactionStatus.QUOTA_LOCKED)
+    expect(webhookSpy).not.toHaveBeenCalled()
+  })
+
+  it('unlocks QUOTA_LOCKED transactions when Pro license activates', async () => {
+    const doc = {
+      amount: 1500,
+      transactionId: '9876543210',
+      status: PaymentTransactionStatus.QUOTA_LOCKED,
+      save: jest.fn().mockResolvedValue(undefined),
+    }
+    const service = makeService({
+      txModel: { find: async () => [doc] },
+    })
+    const count = await service.unlockQuotaLockedTransactions(userId)
+    expect(count).toBe(1)
+    expect(doc.status).toBe(PaymentTransactionStatus.CLOUD_PARSED)
+    expect(doc.save).toHaveBeenCalled()
+  })
+
+  it('verifies read-only via exact_trx_id_amount without mutating status', async () => {
+    const sample = {
+      _id: new Types.ObjectId(),
+      txDocId: 'easypaisa_9876543210',
+      provider: 'easypaisa',
+      packageName: 'pk.com.telenor.phoenix',
+      amount: 1500,
+      currency: 'PKR',
+      transactionId: '9876543210',
+      senderName: 'Ali Khan',
+      status: PaymentTransactionStatus.CLOUD_PARSED,
+      postedAt: new Date('2026-12-26T10:00:00Z'),
+    }
+    const service = makeService({
+      txModel: {
+        findOne: (filter: any) => ({
+          lean: async () => (filter.transactionId === '9876543210' ? sample : null),
+          sort: () => ({ lean: async () => null }),
+        }),
+      },
+    })
+
+    const res = await service.verifyPaymentReadOnly(userId, {
+      transactionId: '9876543210',
+      amount: 1500,
+    })
+    expect(res.verified).toBe(true)
+    expect(res.readOnly).toBe(true)
+    expect(res.matchType).toBe('exact_trx_id_amount')
+    expect(res.transaction?.status).toBe(PaymentTransactionStatus.CLOUD_PARSED)
+  })
+
+  it('falls back to amount_name_time when sender and receiver TxIDs differ', async () => {
+    const sample = {
+      _id: new Types.ObjectId(),
+      txDocId: 'jazzcash_JC998877',
+      provider: 'jazzcash',
+      packageName: 'com.techlogix.mobilinkcustomer',
+      amount: 2500,
+      currency: 'PKR',
+      transactionId: 'JC998877',
+      senderName: 'Sara Ahmed',
+      status: PaymentTransactionStatus.PARSED,
+      postedAt: new Date('2026-12-26T10:15:00Z'),
+    }
+    const service = makeService({
+      txModel: {
+        findOne: (filter: any) => ({
+          lean: async () =>
+            filter.transactionId === 'OTHER_APP_ID' ? null : null,
+          sort: () => ({
+            lean: async () => (filter.senderName ? sample : null),
+          }),
+        }),
+      },
+    })
+
+    const res = await service.verifyPaymentReadOnly(userId, {
+      transactionId: 'OTHER_APP_ID',
+      amount: 2500,
+      senderName: 'Sara Ahmed',
+      date: '2026-12-26T10:00:00Z',
+      windowMinutes: 60,
+    })
+    expect(res.verified).toBe(true)
+    expect(res.readOnly).toBe(true)
+    expect(res.matchType).toBe('amount_name_time')
+    expect(res.transaction?.transactionId).toBe('JC998877')
+  })
+
+  it('rejects verify requests with insufficient criteria', async () => {
+    const service = makeService({})
     await expect(
-      service.verifyAndClaimPayment(userId, { transactionId: '123456' }),
-    ).rejects.toThrow(UnprocessableEntityException)
+      service.verifyPaymentReadOnly(userId, { amount: 500 }),
+    ).rejects.toThrow(BadRequestException)
   })
 })

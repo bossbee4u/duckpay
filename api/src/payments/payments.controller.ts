@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common'
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger'
 import { AuthGuard } from '../auth/guards/auth.guard'
+import { DeviceIngestGuard } from '../licensing/guards/device-ingest.guard'
 import { MerchantApiKeyGuard } from '../licensing/guards/merchant-api-key.guard'
 import { PaymentTransactionStatus } from './parser-engine'
 import {
@@ -30,19 +31,30 @@ import {
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  @ApiBearerAuth()
-  @UseGuards(AuthGuard)
+  // --- Collector device endpoints (dp_dev_* Device Key OR dashboard JWT) ---
+
+  @ApiSecurity('x-api-key')
+  @UseGuards(DeviceIngestGuard)
   @Post('ingest')
   async ingest(@Req() req: any, @Body() dto: IngestPaymentDto) {
     return this.paymentsService.ingestNotification(req.user._id, dto)
   }
 
-  @ApiBearerAuth()
-  @UseGuards(AuthGuard)
+  @ApiSecurity('x-api-key')
+  @UseGuards(DeviceIngestGuard)
   @Post('heartbeat')
   async heartbeat(@Req() req: any, @Body() dto: PaymentHeartbeatDto) {
     return this.paymentsService.recordHeartbeat(req.user._id, dto)
   }
+
+  @ApiSecurity('x-api-key')
+  @UseGuards(DeviceIngestGuard)
+  @Get('parser-rules')
+  async getParserRules() {
+    return { rules: await this.paymentsService.getActiveRules() }
+  }
+
+  // --- Dashboard JWT endpoints ---
 
   @ApiBearerAuth()
   @UseGuards(AuthGuard)
@@ -64,13 +76,6 @@ export class PaymentsController {
     })
   }
 
-  @ApiBearerAuth()
-  @UseGuards(AuthGuard)
-  @Get('parser-rules')
-  async getParserRules() {
-    return { rules: await this.paymentsService.getActiveRules() }
-  }
-
   @Get('presets')
   getPresets() {
     return {
@@ -87,14 +92,40 @@ export class PaymentsController {
     return this.paymentsService.sendTestPaymentWebhook(req.user._id)
   }
 
-  // --- Server-to-server merchant API endpoints ---
+  // --- Strictly read-only Store API endpoints (dp_live_sec_* STORE_READ key ONLY) ---
+
+  @ApiSecurity('x-api-key')
+  @UseGuards(MerchantApiKeyGuard)
+  @Get('verify')
+  async verifyGet(
+    @Req() req: any,
+    @Query('transactionId') transactionId?: string,
+    @Query('provider') provider?: string,
+    @Query('amount') amount?: string,
+    @Query('senderName') senderName?: string,
+    @Query('date') date?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('windowMinutes') windowMinutes?: string,
+  ) {
+    return this.paymentsService.verifyPaymentReadOnly(req.merchantUserId, {
+      transactionId,
+      provider,
+      amount: amount ? Number.parseFloat(amount) : undefined,
+      senderName,
+      date,
+      from,
+      to,
+      windowMinutes: windowMinutes ? Number.parseInt(windowMinutes, 10) : undefined,
+    })
+  }
 
   @ApiSecurity('x-api-key')
   @UseGuards(MerchantApiKeyGuard)
   @HttpCode(HttpStatus.OK)
   @Post('verify')
-  async verify(@Req() req: any, @Body() dto: VerifyPaymentDto) {
-    return this.paymentsService.verifyAndClaimPayment(req.merchantUserId, dto)
+  async verifyPost(@Req() req: any, @Body() dto: VerifyPaymentDto) {
+    return this.paymentsService.verifyPaymentReadOnly(req.merchantUserId, dto)
   }
 
   @ApiSecurity('x-api-key')
@@ -110,5 +141,24 @@ export class PaymentsController {
       transactionId,
       provider,
     )
+  }
+
+  @ApiSecurity('x-api-key')
+  @UseGuards(MerchantApiKeyGuard)
+  @Get('store/transactions')
+  async listStoreTransactions(
+    @Req() req: any,
+    @Query('search') search?: string,
+    @Query('provider') provider?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.paymentsService.listTransactions(req.merchantUserId, {
+      search,
+      provider,
+      page: page ? Number.parseInt(page, 10) : undefined,
+      limit: limit ? Number.parseInt(limit, 10) : undefined,
+      excludeQuotaLocked: true,
+    })
   }
 }

@@ -1,15 +1,18 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleInit,
-  UnprocessableEntityException,
 } from '@nestjs/common'
+import { OnEvent } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model, Types } from 'mongoose'
 import { Device, DeviceDocument } from '../gateway/schemas/device.schema'
+import {
+  LICENSE_ACTIVATED_EVENT,
+  LicenseActivatedPayload,
+} from '../licensing/licensing.constants'
 import { LicensingService } from '../licensing/licensing.service'
 import { WebhookEvent } from '../webhook/webhook-event.enum'
 import { WebhookService } from '../webhook/webhook.service'
@@ -35,6 +38,39 @@ import {
 } from './schemas/payment-transaction.schema'
 import { assertPackageAllowed } from './security-guards'
 
+export type VerifyMatchType = 'exact_trx_id_amount' | 'amount_name_time' | null
+
+function normalizeSender(name: string | null | undefined): string {
+  return (name ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function getStartOfUtcMonth(date = new Date()): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1, 0, 0, 0, 0))
+}
+
+function sanitizePublicTransaction(tx: any) {
+  return {
+    id: tx._id?.toString(),
+    txDocId: tx.txDocId,
+    provider: tx.provider,
+    packageName: tx.packageName,
+    amount: tx.amount ?? null,
+    currency: tx.currency ?? 'PKR',
+    transactionId: tx.transactionId,
+    senderName: tx.senderName ?? null,
+    status: tx.status,
+    postedAt: tx.postedAt,
+    createdAt: tx.createdAt,
+  }
+}
+
 @Injectable()
 export class PaymentsService implements OnModuleInit {
   private readonly logger = new Logger(PaymentsService.name)
@@ -58,6 +94,47 @@ export class PaymentsService implements OnModuleInit {
         `Skipping default parser rule seed on startup: ${(err as Error).message}`,
       )
     }
+  }
+
+  @OnEvent(LICENSE_ACTIVATED_EVENT)
+  async handleLicenseActivated(payload: LicenseActivatedPayload) {
+    try {
+      const unlocked = await this.unlockQuotaLockedTransactions(payload.userId)
+      if (unlocked > 0) {
+        this.logger.log(
+          `Unlocked ${unlocked} QUOTA_LOCKED transaction(s) for user ${payload.userId} after ${payload.tier} activation`,
+        )
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Failed to unlock QUOTA_LOCKED transactions for ${payload.userId}: ${(err as Error).message}`,
+      )
+    }
+  }
+
+  async unlockQuotaLockedTransactions(
+    userId: string | Types.ObjectId,
+  ): Promise<number> {
+    const uid = new Types.ObjectId(userId)
+    const lockedDocs = await this.txModel.find({
+      user: uid,
+      status: PaymentTransactionStatus.QUOTA_LOCKED,
+    })
+
+    let unlocked = 0
+    for (const doc of lockedDocs) {
+      const isParsed =
+        doc.amount !== null &&
+        doc.amount !== undefined &&
+        doc.amount > 0 &&
+        !doc.transactionId.startsWith('RAW_')
+      doc.status = isParsed
+        ? PaymentTransactionStatus.CLOUD_PARSED
+        : PaymentTransactionStatus.NEEDS_CLOUD_PARSE
+      await doc.save()
+      unlocked += 1
+    }
+    return unlocked
   }
 
   async seedDefaultRules(): Promise<{ seeded: number; total: number }> {
@@ -161,8 +238,35 @@ export class PaymentsService implements OnModuleInit {
     const senderName = dto.senderName?.trim() || parsed.senderName
     const txDocId = buildTxDocId(parsed.provider, transactionId)
 
+    const existing = await this.txModel.findOne({ user: uid, txDocId })
+    if (existing) {
+      return {
+        transaction: existing,
+        deduplicated: true,
+        quotaLocked: existing.status === PaymentTransactionStatus.QUOTA_LOCKED,
+      }
+    }
+
+    // Check monthly captured quota (Free: 50/mo; Pro+: unlimited).
+    // Over-quota notifications are still stored safely as QUOTA_LOCKED (hidden from API/webhooks).
+    const plan = await this.licensingService.getEffectivePlan(uid)
+    let isQuotaLocked = false
+    if (plan.limits.monthlyCapturedPayments !== null) {
+      const startOfMonth = getStartOfUtcMonth()
+      const capturedThisMonth = await this.txModel.countDocuments({
+        user: uid,
+        status: { $ne: PaymentTransactionStatus.QUOTA_LOCKED },
+        createdAt: { $gte: startOfMonth },
+      })
+      if (capturedThisMonth >= plan.limits.monthlyCapturedPayments) {
+        isQuotaLocked = true
+      }
+    }
+
     let status: PaymentTransactionStatus
-    if (dto.amount && dto.transactionId) {
+    if (isQuotaLocked) {
+      status = PaymentTransactionStatus.QUOTA_LOCKED
+    } else if (dto.amount && dto.transactionId) {
       status = PaymentTransactionStatus.PARSED
     } else if (
       dto.clientStatus === PaymentTransactionStatus.NEEDS_CLOUD_PARSE &&
@@ -175,41 +279,27 @@ export class PaymentsService implements OnModuleInit {
       status = PaymentTransactionStatus.NEEDS_CLOUD_PARSE
     }
 
-    const existing = await this.txModel.findOne({ user: uid, txDocId })
-    if (existing?.status === PaymentTransactionStatus.CLAIMED) {
-      return { transaction: existing, deduplicated: true, skippedClaimed: true }
-    }
+    const doc = await this.txModel.create({
+      user: uid,
+      txDocId,
+      deviceId: dto.deviceId,
+      provider: parsed.provider,
+      packageName: dto.packageName.trim().toLowerCase(),
+      amount: amount ?? null,
+      currency: 'PKR',
+      transactionId,
+      senderName: senderName ?? null,
+      rawTitle: (dto.title ?? '').slice(0, 300),
+      rawText: dto.text.slice(0, 2000),
+      status,
+      postedAt,
+    })
 
-    const isNew = !existing
-    const doc = await this.txModel.findOneAndUpdate(
-      {
-        user: uid,
-        txDocId,
-        status: { $ne: PaymentTransactionStatus.CLAIMED },
-      },
-      {
-        $set: {
-          deviceId: dto.deviceId,
-          provider: parsed.provider,
-          packageName: dto.packageName.trim().toLowerCase(),
-          amount: amount ?? null,
-          transactionId,
-          senderName: senderName ?? null,
-          rawTitle: (dto.title ?? '').slice(0, 300),
-          rawText: dto.text.slice(0, 2000),
-          status,
-          postedAt,
-        },
-        $setOnInsert: {
-          user: uid,
-          txDocId,
-          currency: 'PKR',
-        },
-      },
-      { upsert: true, new: true },
-    )
-
-    if (isNew && doc && status !== PaymentTransactionStatus.NEEDS_CLOUD_PARSE) {
+    // Fire optional HMAC-signed webhook only for newly captured & parsed transactions.
+    if (
+      status !== PaymentTransactionStatus.QUOTA_LOCKED &&
+      status !== PaymentTransactionStatus.NEEDS_CLOUD_PARSE
+    ) {
       try {
         await this.webhookService.deliverPaymentNotification({
           userId: uid,
@@ -239,106 +329,133 @@ export class PaymentsService implements OnModuleInit {
       }
     }
 
-    return { transaction: doc, deduplicated: !isNew, skippedClaimed: false }
+    return {
+      transaction: doc,
+      deduplicated: false,
+      quotaLocked: isQuotaLocked,
+    }
   }
 
-  async verifyAndClaimPayment(
+  /**
+   * Strictly read-only multi-signal verification.
+   * Returns verified: true when:
+   *  (1) transactionId + amount match (`exact_trx_id_amount`), OR
+   *  (2) amount + senderName + date/time window match (`amount_name_time`).
+   * Never mutates transaction state; excludes QUOTA_LOCKED and NEEDS_CLOUD_PARSE.
+   */
+  async verifyPaymentReadOnly(
     userId: string | Types.ObjectId,
     dto: VerifyPaymentDto,
-  ) {
+  ): Promise<{
+    verified: boolean
+    readOnly: true
+    matchType: VerifyMatchType
+    transaction: ReturnType<typeof sanitizePublicTransaction> | null
+  }> {
     const uid = new Types.ObjectId(userId)
-    const txId = dto.transactionId.trim().toUpperCase()
-    if (!txId) {
-      throw new UnprocessableEntityException({
-        error: 'transactionId is required',
-        code: 'INVALID_TRANSACTION_ID',
+    const txId = dto.transactionId?.trim().toUpperCase() || undefined
+    const hasAmount =
+      typeof dto.amount === 'number' && Number.isFinite(dto.amount) && dto.amount > 0
+    const normalizedName = normalizeSender(dto.senderName)
+    const hasTimeBound = Boolean(dto.date || dto.from || dto.to)
+
+    if ((!txId || !hasAmount) && (!hasAmount || !normalizedName || !hasTimeBound)) {
+      throw new BadRequestException({
+        error:
+          'Provide either (transactionId + amount) OR (amount + senderName + date or from/to)',
+        code: 'VERIFY_CRITERIA_REQUIRED',
       })
     }
 
-    const plan = await this.licensingService.getEffectivePlan(uid)
-    if (plan.limits.monthlyVerifiedPayments !== null) {
-      const startOfMonth = new Date()
-      startOfMonth.setUTCDate(1)
-      startOfMonth.setUTCHours(0, 0, 0, 0)
-      const claimedThisMonth = await this.txModel.countDocuments({
-        user: uid,
-        status: PaymentTransactionStatus.CLAIMED,
-        claimedAt: { $gte: startOfMonth },
-      })
-      if (claimedThisMonth >= plan.limits.monthlyVerifiedPayments) {
-        throw new UnprocessableEntityException({
-          error: `Monthly verification limit reached (${plan.limits.monthlyVerifiedPayments}) for ${plan.tier} plan. Activate a Pro license for unlimited verifications.`,
-          code: 'PLAN_QUOTA_EXCEEDED',
+    const baseFilter: Record<string, any> = {
+      user: uid,
+      status: {
+        $in: [
+          PaymentTransactionStatus.PARSED,
+          PaymentTransactionStatus.CLOUD_PARSED,
+          PaymentTransactionStatus.CLAIMED,
+        ],
+      },
+      ...(dto.provider?.trim() && {
+        provider: dto.provider.trim().toLowerCase(),
+      }),
+    }
+
+    // Rule 1: exact transactionId + amount match
+    if (txId && hasAmount) {
+      const byTxId = await this.txModel
+        .findOne({
+          ...baseFilter,
+          transactionId: txId,
+          amount: { $gte: dto.amount! - 0.01, $lte: dto.amount! + 0.01 },
         })
+        .lean()
+
+      if (byTxId) {
+        return {
+          verified: true,
+          readOnly: true,
+          matchType: 'exact_trx_id_amount',
+          transaction: sanitizePublicTransaction(byTxId),
+        }
       }
     }
 
-    const lookup: Record<string, any> = {
-      user: uid,
-      transactionId: txId,
-      ...(dto.provider && { provider: dto.provider.trim().toLowerCase() }),
-    }
+    // Rule 2: amount + senderName + date/time window match (handles differing app TxIDs)
+    if (hasAmount && normalizedName && hasTimeBound) {
+      const windowMinutes = Math.min(1440, Math.max(1, dto.windowMinutes ?? 60))
+      const windowMs = windowMinutes * 60 * 1000
+      let start: Date
+      let end: Date
 
-    const existing = await this.txModel.findOne(lookup)
-    if (!existing) {
-      throw new NotFoundException({
-        error: 'Payment transaction not found',
-        code: 'PAYMENT_NOT_FOUND',
-      })
-    }
-    if (existing.status === PaymentTransactionStatus.CLAIMED) {
-      throw new ConflictException({
-        error: 'Payment transaction has already been claimed',
-        code: 'PAYMENT_ALREADY_CLAIMED',
-        claimedAt: existing.claimedAt,
-        claimedByOrderId: existing.claimedByOrderId,
-      })
-    }
-    if (existing.status === PaymentTransactionStatus.NEEDS_CLOUD_PARSE) {
-      throw new UnprocessableEntityException({
-        error: 'Transaction requires manual review or parsing before claiming',
-        code: 'PAYMENT_UNPARSED',
-      })
-    }
-    if (
-      dto.amount !== undefined &&
-      (existing.amount === null ||
-        existing.amount === undefined ||
-        Math.abs(existing.amount - dto.amount) > 0.01)
-    ) {
-      throw new UnprocessableEntityException({
-        error: `Amount mismatch: expected ${dto.amount}, captured ${existing.amount}`,
-        code: 'PAYMENT_AMOUNT_MISMATCH',
-      })
-    }
+      if (dto.from || dto.to) {
+        start = dto.from
+          ? new Date(dto.from)
+          : new Date(new Date(dto.to!).getTime() - windowMs)
+        end = dto.to
+          ? new Date(dto.to)
+          : new Date(new Date(dto.from!).getTime() + windowMs)
+      } else {
+        const refMs = new Date(dto.date!).getTime()
+        start = new Date(refMs - windowMs)
+        end = new Date(refMs + windowMs)
+      }
 
-    const claimed = await this.txModel.findOneAndUpdate(
-      {
-        _id: existing._id,
-        user: uid,
-        status: { $ne: PaymentTransactionStatus.CLAIMED },
-      },
-      {
-        $set: {
-          status: PaymentTransactionStatus.CLAIMED,
-          claimedAt: new Date(),
-          claimedByOrderId: dto.orderId?.trim() ?? null,
-          claimedMeta: dto.meta ?? null,
-        },
-      },
-      { new: true },
-    )
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        throw new BadRequestException({
+          error: 'Invalid date/from/to timestamp',
+          code: 'INVALID_DATE_RANGE',
+        })
+      }
 
-    if (!claimed) {
-      throw new ConflictException({
-        error: 'Payment transaction has already been claimed',
-        code: 'PAYMENT_ALREADY_CLAIMED',
-      })
+      const bySignals = await this.txModel
+        .findOne({
+          ...baseFilter,
+          amount: { $gte: dto.amount! - 0.01, $lte: dto.amount! + 0.01 },
+          postedAt: { $gte: start, $lte: end },
+          senderName: {
+            $regex: `^${escapeRegex(normalizedName)}$`,
+            $options: 'i',
+          },
+        })
+        .sort({ postedAt: -1 })
+        .lean()
+
+      if (bySignals) {
+        return {
+          verified: true,
+          readOnly: true,
+          matchType: 'amount_name_time',
+          transaction: sanitizePublicTransaction(bySignals),
+        }
+      }
     }
 
     return {
-      claimed: true,
-      transaction: claimed,
+      verified: false,
+      readOnly: true,
+      matchType: null,
+      transaction: null,
     }
   }
 
@@ -352,6 +469,7 @@ export class PaymentsService implements OnModuleInit {
       .findOne({
         user: uid,
         transactionId: transactionId.trim().toUpperCase(),
+        status: { $ne: PaymentTransactionStatus.QUOTA_LOCKED },
         ...(provider && { provider: provider.trim().toLowerCase() }),
       })
       .lean()
@@ -361,7 +479,7 @@ export class PaymentsService implements OnModuleInit {
         code: 'PAYMENT_NOT_FOUND',
       })
     }
-    return { transaction: tx }
+    return { readOnly: true, transaction: sanitizePublicTransaction(tx) }
   }
 
   async listTransactions(
@@ -372,32 +490,67 @@ export class PaymentsService implements OnModuleInit {
       provider?: string
       page?: number
       limit?: number
+      excludeQuotaLocked?: boolean
     },
   ) {
     const uid = new Types.ObjectId(userId)
     const page = Math.max(1, query.page ?? 1)
     const limit = Math.min(100, Math.max(1, query.limit ?? 25))
     const filter: Record<string, any> = { user: uid }
-    if (query.status) filter.status = query.status
+    if (query.excludeQuotaLocked) {
+      filter.status = { $ne: PaymentTransactionStatus.QUOTA_LOCKED }
+    } else if (query.status) {
+      filter.status = query.status
+    }
     if (query.provider?.trim()) filter.provider = query.provider.trim().toLowerCase()
     if (query.search?.trim()) {
-      const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const escaped = escapeRegex(query.search.trim())
       filter.$or = [
         { transactionId: { $regex: escaped, $options: 'i' } },
         { senderName: { $regex: escaped, $options: 'i' } },
         { rawText: { $regex: escaped, $options: 'i' } },
       ]
     }
-    const [items, total] = await Promise.all([
-      this.txModel
-        .find(filter)
-        .sort({ postedAt: -1, createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      this.txModel.countDocuments(filter),
-    ])
-    return { items, total, page, limit }
+    const startOfMonth = getStartOfUtcMonth()
+    const [items, total, quotaLockedCount, monthlyCapturedCount] =
+      await Promise.all([
+        this.txModel
+          .find(filter)
+          .sort({ postedAt: -1, createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        this.txModel.countDocuments(filter),
+        this.txModel.countDocuments({
+          user: uid,
+          status: PaymentTransactionStatus.QUOTA_LOCKED,
+        }),
+        this.txModel.countDocuments({
+          user: uid,
+          status: { $ne: PaymentTransactionStatus.QUOTA_LOCKED },
+          createdAt: { $gte: startOfMonth },
+        }),
+      ])
+    return {
+      items: query.excludeQuotaLocked
+        ? items.map(sanitizePublicTransaction)
+        : items.map((item) =>
+            item.status === PaymentTransactionStatus.QUOTA_LOCKED
+              ? {
+                  ...item,
+                  amount: null,
+                  senderName: 'Locked (Upgrade to Pro)',
+                  rawTitle: '',
+                  rawText: 'Upgrade to a Pro license to unlock this payment record.',
+                }
+              : item,
+          ),
+      total,
+      page,
+      limit,
+      quotaLockedCount,
+      monthlyCapturedCount,
+    }
   }
 
   async recordHeartbeat(
@@ -440,17 +593,23 @@ export class PaymentsService implements OnModuleInit {
   }
 
   async getPaymentTelemetry() {
-    const [totalCaptured, totalClaimed, needsCloudParse, parserRules] =
+    const [totalCaptured, quotaLocked, needsCloudParse, parserRules] =
       await Promise.all([
         this.txModel.countDocuments(),
         this.txModel.countDocuments({
-          status: PaymentTransactionStatus.CLAIMED,
+          status: PaymentTransactionStatus.QUOTA_LOCKED,
         }),
         this.txModel.countDocuments({
           status: PaymentTransactionStatus.NEEDS_CLOUD_PARSE,
         }),
         this.parserRuleModel.countDocuments(),
       ])
-    return { totalCaptured, totalClaimed, needsCloudParse, parserRules }
+    return {
+      totalCaptured,
+      totalClaimed: 0,
+      quotaLocked,
+      needsCloudParse,
+      parserRules,
+    }
   }
 }

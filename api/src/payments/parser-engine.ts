@@ -8,6 +8,8 @@ export enum PaymentTransactionStatus {
   PARSED = 'PARSED',
   CLOUD_PARSED = 'CLOUD_PARSED',
   NEEDS_CLOUD_PARSE = 'NEEDS_CLOUD_PARSE',
+  QUOTA_LOCKED = 'QUOTA_LOCKED',
+  /** Legacy read-only compatibility; new flows never mutate status to CLAIMED */
   CLAIMED = 'CLAIMED',
 }
 

@@ -3,7 +3,9 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common'
+import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model, Types } from 'mongoose'
 import { License, LicenseDocument } from './schemas/license.schema'
@@ -12,12 +14,15 @@ import {
   MerchantApiKeyDocument,
 } from './schemas/merchant-api-key.schema'
 import {
+  LICENSE_ACTIVATED_EVENT,
+  LicenseActivatedPayload,
   LicenseStatus,
   LicenseTier,
+  MerchantKeyScope,
   TIER_DEFAULTS,
   TierLimits,
   generateLicenseKey,
-  generateMerchantApiKey,
+  generateScopedApiKey,
   hashMerchantApiKey,
   maskMerchantApiKey,
   normalizeLicenseKey,
@@ -32,6 +37,13 @@ export interface EffectivePlan {
   isPaid: boolean
 }
 
+export interface VerifiedScopedKey {
+  userId: Types.ObjectId
+  keyId: Types.ObjectId
+  scope: MerchantKeyScope
+  deviceId: string | null
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 @Injectable()
@@ -41,6 +53,7 @@ export class LicensingService {
     private readonly licenseModel: Model<LicenseDocument>,
     @InjectModel(MerchantApiKey.name)
     private readonly merchantApiKeyModel: Model<MerchantApiKeyDocument>,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   async getEffectivePlan(userId: string | Types.ObjectId): Promise<EffectivePlan> {
@@ -149,6 +162,15 @@ export class LicensingService {
       })
     }
 
+    if (claimed.tier !== LicenseTier.FREE && this.eventEmitter) {
+      const payload: LicenseActivatedPayload = {
+        userId: uid.toString(),
+        tier: claimed.tier,
+        licenseKey: claimed.licenseKey,
+      }
+      await this.eventEmitter.emitAsync(LICENSE_ACTIVATED_EVENT, payload)
+    }
+
     return claimed
   }
 
@@ -168,21 +190,28 @@ export class LicensingService {
 
   async rotateMerchantApiKey(
     userId: string | Types.ObjectId,
-    label = 'Primary Key',
+    label = 'Primary Store Key',
   ): Promise<{
+    id: string
     apiKey: string
     keyPrefix: string
+    scope: MerchantKeyScope
     label: string
     createdAt: Date
   }> {
     const uid = new Types.ObjectId(userId)
-    const rawKey = generateMerchantApiKey()
+    const scope = MerchantKeyScope.STORE_READ
+    const rawKey = generateScopedApiKey(scope)
     const keyHash = hashMerchantApiKey(rawKey)
     const keyPrefix = maskMerchantApiKey(rawKey)
     const now = new Date()
 
     await this.merchantApiKeyModel.updateMany(
-      { user: uid, revokedAt: null },
+      {
+        user: uid,
+        revokedAt: null,
+        $or: [{ scope }, { scope: { $exists: false } }],
+      },
       { $set: { revokedAt: now } },
     )
 
@@ -190,20 +219,94 @@ export class LicensingService {
       user: uid,
       keyHash,
       keyPrefix,
-      label: label.trim() || 'Primary Key',
+      scope,
+      label: label.trim() || 'Primary Store Key',
     })
 
     return {
+      id: record._id?.toString() ?? '',
       apiKey: rawKey,
       keyPrefix,
+      scope,
       label: record.label,
       createdAt: record.createdAt ?? now,
     }
   }
 
-  async verifyMerchantApiKey(
-    rawKey: string,
-  ): Promise<{ userId: Types.ObjectId; keyId: Types.ObjectId } | null> {
+  async createDeviceKey(
+    userId: string | Types.ObjectId,
+    params: { label?: string; deviceId?: string } = {},
+  ): Promise<{
+    id: string
+    deviceKey: string
+    keyPrefix: string
+    scope: MerchantKeyScope
+    label: string
+    deviceId: string | null
+    createdAt: Date
+  }> {
+    const uid = new Types.ObjectId(userId)
+    const scope = MerchantKeyScope.DEVICE_INGEST
+    const rawKey = generateScopedApiKey(scope)
+    const keyHash = hashMerchantApiKey(rawKey)
+    const keyPrefix = maskMerchantApiKey(rawKey)
+    const now = new Date()
+
+    const record = await this.merchantApiKeyModel.create({
+      user: uid,
+      keyHash,
+      keyPrefix,
+      scope,
+      label: params.label?.trim() || 'Android Collector',
+      deviceId: params.deviceId?.trim() || null,
+    })
+
+    return {
+      id: record._id?.toString() ?? '',
+      deviceKey: rawKey,
+      keyPrefix,
+      scope,
+      label: record.label,
+      deviceId: record.deviceId ?? null,
+      createdAt: record.createdAt ?? now,
+    }
+  }
+
+  async listKeys(userId: string | Types.ObjectId) {
+    const uid = new Types.ObjectId(userId)
+    const docs = await this.merchantApiKeyModel
+      .find({ user: uid, revokedAt: null })
+      .sort({ createdAt: -1 })
+      .select({ keyHash: 0 })
+      .lean()
+
+    return docs.map((d) => ({
+      id: d._id.toString(),
+      keyPrefix: d.keyPrefix,
+      scope: d.scope ?? MerchantKeyScope.STORE_READ,
+      label: d.label,
+      deviceId: d.deviceId ?? null,
+      createdAt: d.createdAt ?? null,
+      lastUsedAt: d.lastUsedAt ?? null,
+    }))
+  }
+
+  async revokeKey(userId: string | Types.ObjectId, keyId: string) {
+    if (!Types.ObjectId.isValid(keyId)) {
+      throw new BadRequestException({ error: 'Invalid key id' })
+    }
+    const uid = new Types.ObjectId(userId)
+    const res = await this.merchantApiKeyModel.updateOne(
+      { _id: new Types.ObjectId(keyId), user: uid, revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    )
+    if (res.matchedCount === 0) {
+      throw new NotFoundException({ error: 'Key not found or already revoked' })
+    }
+    return { revoked: true }
+  }
+
+  async verifyMerchantApiKey(rawKey: string): Promise<VerifiedScopedKey | null> {
     if (!rawKey || !rawKey.trim()) return null
     const keyHash = hashMerchantApiKey(rawKey)
     const doc = await this.merchantApiKeyModel.findOneAndUpdate(
@@ -215,19 +318,30 @@ export class LicensingService {
     return {
       userId: doc.user,
       keyId: doc._id,
+      scope: doc.scope ?? MerchantKeyScope.STORE_READ,
+      deviceId: doc.deviceId ?? null,
     }
   }
 
   async getMerchantApiKeySummary(userId: string | Types.ObjectId) {
     const uid = new Types.ObjectId(userId)
     const doc = await this.merchantApiKeyModel
-      .findOne({ user: uid, revokedAt: null })
+      .findOne({
+        user: uid,
+        revokedAt: null,
+        $or: [
+          { scope: MerchantKeyScope.STORE_READ },
+          { scope: { $exists: false } },
+        ],
+      })
       .sort({ createdAt: -1 })
       .select({ keyHash: 0 })
       .lean()
     if (!doc) return null
     return {
+      id: doc._id.toString(),
       keyPrefix: doc.keyPrefix,
+      scope: doc.scope ?? MerchantKeyScope.STORE_READ,
       label: doc.label,
       createdAt: doc.createdAt ?? null,
       lastUsedAt: doc.lastUsedAt ?? null,
@@ -312,7 +426,10 @@ export class LicensingService {
         ? license.expiresAt.getTime()
         : Date.now()
     license.validityDays += days
-    if (license.status === LicenseStatus.ACTIVE || license.status === LicenseStatus.EXPIRED) {
+    if (
+      license.status === LicenseStatus.ACTIVE ||
+      license.status === LicenseStatus.EXPIRED
+    ) {
       license.expiresAt = new Date(baseTime + days * DAY_MS)
       license.status = LicenseStatus.ACTIVE
     }

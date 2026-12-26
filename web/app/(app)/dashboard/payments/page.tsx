@@ -5,6 +5,7 @@ import Link from 'next/link'
 import {
   CheckCircle2,
   Code2,
+  Lock,
   RefreshCw,
   Search,
   Send,
@@ -51,10 +52,11 @@ const STATUS_BADGE: Record<
   PaymentStatus,
   { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }
 > = {
-  CLAIMED: { label: 'Claimed', variant: 'default' },
   PARSED: { label: 'Parsed', variant: 'secondary' },
   CLOUD_PARSED: { label: 'Cloud Parsed', variant: 'secondary' },
   NEEDS_CLOUD_PARSE: { label: 'Needs Review', variant: 'outline' },
+  QUOTA_LOCKED: { label: 'Quota Locked', variant: 'destructive' },
+  CLAIMED: { label: 'Verified (Legacy)', variant: 'default' },
 }
 
 const PROVIDERS = [
@@ -87,6 +89,7 @@ export default function PaymentsPage() {
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
+  const quotaLockedCount = data?.quotaLockedCount ?? 0
   const totalPages = Math.max(1, Math.ceil(total / 20))
 
   const handleTestWebhook = () => {
@@ -114,7 +117,7 @@ export default function PaymentsPage() {
     <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
       <PageHeader
         title='Payments'
-        description='Captured wallet and bank payment notifications with atomic claim verification.'
+        description='Captured wallet and bank payment notifications exposed via read-only Store API & optional signed webhooks.'
         icon={Wallet}
         actions={
           <div className='flex flex-wrap items-center gap-2'>
@@ -136,6 +139,28 @@ export default function PaymentsPage() {
           </div>
         }
       />
+
+      {quotaLockedCount > 0 && (
+        <Card className='mb-4 border-primary/40 bg-primary/5'>
+          <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
+            <div className='flex items-start gap-2.5'>
+              <Lock className='mt-0.5 h-4 w-4 shrink-0 text-primary' />
+              <div className='text-sm'>
+                <p className='font-medium'>
+                  {quotaLockedCount} locked payment
+                  {quotaLockedCount === 1 ? '' : 's'} waiting
+                </p>
+                <p className='text-xs text-muted-foreground'>
+                  Free accounts capture up to 50 unlocked payments/month. Activate a Pro license to unlock these records instantly.
+                </p>
+              </div>
+            </div>
+            <Button asChild size='sm'>
+              <Link href='/dashboard/account/billing'>Activate Pro License</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className='mb-4'>
         <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center'>
@@ -165,8 +190,8 @@ export default function PaymentsPage() {
               <SelectItem value='ALL'>All statuses</SelectItem>
               <SelectItem value='PARSED'>Parsed</SelectItem>
               <SelectItem value='CLOUD_PARSED'>Cloud Parsed</SelectItem>
-              <SelectItem value='CLAIMED'>Claimed</SelectItem>
               <SelectItem value='NEEDS_CLOUD_PARSE'>Needs Review</SelectItem>
+              <SelectItem value='QUOTA_LOCKED'>Quota Locked</SelectItem>
             </SelectContent>
           </Select>
           <Select
@@ -238,25 +263,30 @@ export default function PaymentsPage() {
                       label: tx.status,
                       variant: 'outline' as const,
                     }
+                    const locked = tx.status === 'QUOTA_LOCKED'
                     return (
-                      <TableRow key={tx._id}>
+                      <TableRow key={tx._id} className={locked ? 'opacity-75' : ''}>
                         <TableCell className='font-medium capitalize'>
                           {tx.provider}
                         </TableCell>
                         <TableCell>
                           <div className='flex items-center gap-1 font-mono text-xs'>
-                            <span>{tx.transactionId}</span>
-                            <CopyButton
-                              value={tx.transactionId}
-                              label='Transaction ID'
-                              className='h-6 w-6'
-                            />
+                            <span>{locked ? '••••••••' : tx.transactionId}</span>
+                            {!locked && (
+                              <CopyButton
+                                value={tx.transactionId}
+                                label='Transaction ID'
+                                className='h-6 w-6'
+                              />
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className='tabular-nums'>
-                          {tx.amount !== null && tx.amount !== undefined
-                            ? `${tx.currency} ${tx.amount.toLocaleString()}`
-                            : '—'}
+                          {locked
+                            ? 'Locked'
+                            : tx.amount !== null && tx.amount !== undefined
+                              ? `${tx.currency} ${tx.amount.toLocaleString()}`
+                              : '—'}
                         </TableCell>
                         <TableCell>{tx.senderName || '—'}</TableCell>
                         <TableCell>
@@ -271,7 +301,7 @@ export default function PaymentsPage() {
                             size='sm'
                             onClick={() => setSelected(tx)}
                           >
-                            Inspect
+                            {locked ? 'Unlock' : 'Inspect'}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -317,7 +347,9 @@ export default function PaymentsPage() {
               {selected?.provider} Payment Details
             </DialogTitle>
             <DialogDescription className='font-mono text-xs'>
-              {selected?.txDocId}
+              {selected?.status === 'QUOTA_LOCKED'
+                ? 'Locked until Pro license is activated'
+                : selected?.txDocId}
             </DialogDescription>
           </DialogHeader>
           {selected && (
@@ -326,9 +358,11 @@ export default function PaymentsPage() {
                 <div>
                   <p className='text-xs text-muted-foreground'>Amount</p>
                   <p className='font-medium'>
-                    {selected.amount !== null
-                      ? `${selected.currency} ${selected.amount.toLocaleString()}`
-                      : 'Unparsed'}
+                    {selected.status === 'QUOTA_LOCKED'
+                      ? 'Locked'
+                      : selected.amount !== null
+                        ? `${selected.currency} ${selected.amount.toLocaleString()}`
+                        : 'Unparsed'}
                   </p>
                 </div>
                 <div>
@@ -340,8 +374,10 @@ export default function PaymentsPage() {
                   <p>{selected.senderName || '—'}</p>
                 </div>
                 <div>
-                  <p className='text-xs text-muted-foreground'>Order Claim</p>
-                  <p>{selected.claimedByOrderId || 'Unclaimed'}</p>
+                  <p className='text-xs text-muted-foreground'>Webhook</p>
+                  <p>
+                    {selected.webhookDispatchedAt ? 'Dispatched' : 'Not sent'}
+                  </p>
                 </div>
               </div>
               <div>
@@ -353,6 +389,13 @@ export default function PaymentsPage() {
                   {selected.rawText}
                 </pre>
               </div>
+              {selected.status === 'QUOTA_LOCKED' && (
+                <Button asChild className='w-full'>
+                  <Link href='/dashboard/account/billing'>
+                    Activate Pro License to Unlock
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
         </DialogContent>
