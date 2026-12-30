@@ -105,15 +105,14 @@ export default function WebhooksSection() {
 
   return (
     <div>
-      {/* Section title and the Deliveries view are owned by the webhooks
-          layout (route tabs); this header only carries count + actions. */}
+      {/* Section heading + create action */}
       <div className='flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 sm:mb-6'>
-        <p className='text-sm text-muted-foreground'>
-          Receive real-time notifications for SMS events.{' '}
+        <div className='flex items-baseline gap-2.5'>
+          <h2 className='text-lg font-semibold tracking-tight'>Webhooks</h2>
           {!isLoading && (
-            <span className='font-medium text-foreground'>{usageLabel}</span>
+            <span className='text-xs text-muted-foreground'>{usageLabel}</span>
           )}
-        </p>
+        </div>
         <Button
           onClick={handleCreateClick}
           disabled={reachedLimit || isLoading}
@@ -140,9 +139,7 @@ export default function WebhooksSection() {
             : `You have 1 webhook left on your plan. `}
           {upgradeNote ? (
             <a
-              href={`${Routes.landingPage}/pricing`}
-              target='_blank'
-              rel='noopener noreferrer'
+              href={Routes.pricing}
               className='font-medium text-foreground underline underline-offset-4'
             >
               {upgradeNote}
@@ -151,10 +148,10 @@ export default function WebhooksSection() {
             <>
               Need more? Contact{' '}
               <a
-                href='mailto:support@textbee.dev'
+                href='mailto:support@duckpay.com'
                 className='font-medium text-foreground underline underline-offset-4'
               >
-                support@textbee.dev
+                support@duckpay.com
               </a>
               .
             </>
@@ -196,9 +193,8 @@ export default function WebhooksSection() {
                 No webhooks configured
               </h3>
               <p className='text-muted-foreground mb-4'>
-                Add a webhook endpoint to receive real-time notifications for
-                SMS events. You can add multiple endpoints for different
-                services.
+                Add a webhook endpoint to receive real-time signed payment
+                events alongside your read-only verification API.
               </p>
               <Button onClick={handleCreateClick} variant='default'>
                 <PlusCircle className='mr-2 h-4 w-4' />

@@ -31,7 +31,7 @@ import {
 import { WebhookEvent } from './webhook-event.enum'
 import { AuthGuard } from '../auth/guards/auth.guard'
 
-// Version 2 adds the timestamped X-Textbee-Signature header to deliveries.
+// Version 2 uses the timestamped X-DuckPay-Signature header on deliveries.
 export const WEBHOOK_SIGNATURE_VERSION = 2
 
 const withSignatureVersion = (subscription: any) => ({
@@ -86,7 +86,7 @@ export class WebhookController {
   @ApiOperation({
     summary: 'List webhook delivery attempts',
     description:
-      'Delivery history across your subscriptions, newest first. Use it to see what textbee sent, what your endpoint answered, and whether a retry is pending. History is kept for subscriptions you have since deleted.',
+      'Delivery history across your subscriptions, newest first. Use it to see what DuckPay sent, what your endpoint answered, and whether a retry is pending. History is kept for subscriptions you have since deleted.',
   })
   @ApiQuery({
     name: 'page',
@@ -202,7 +202,7 @@ export class WebhookController {
   @ApiOperation({
     summary: 'Create a webhook subscription',
     description:
-      'textbee POSTs the events you pick to your delivery URL and signs each request with your signing secret. Each attempt carries `X-Textbee-Timestamp` (unix seconds) and `X-Textbee-Signature` in the form `t=<timestamp>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<timestamp>.<raw body>` keyed with your signing secret. To verify, read t and v1 from `X-Textbee-Signature`, compute the HMAC over `<t>.<raw body>`, compare it to v1 in constant time, and reject the request if t is more than 300 seconds from your current time. Check freshness against the signed t, never against `X-Textbee-Timestamp` alone. The older `X-Signature` header (hex HMAC-SHA256 of the raw body) is still sent. Failed deliveries are retried up to 10 times with a fresh timestamp each time, and a subscription that keeps failing is paused.',
+      'DuckPay POSTs the events you pick (`payment.captured`, `payment.test`) to your delivery URL and signs each request with your signing secret. Each attempt carries `X-DuckPay-Event`, `X-DuckPay-Timestamp` (unix seconds), and `X-DuckPay-Signature` in the form `t=<timestamp>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<timestamp>.<raw body>` keyed with your signing secret. To verify, read t and v1 from `X-DuckPay-Signature`, compute the HMAC over `<t>.<raw body>`, compare it to v1 in constant time, and reject the request if t is more than 300 seconds from your current time. Failed deliveries are retried up to 10 times with a fresh timestamp each time, and a subscription that keeps failing is paused.',
   })
   @ApiResponse({
     status: 201,
@@ -231,7 +231,7 @@ export class WebhookController {
   @ApiOperation({
     summary: 'Update a webhook subscription',
     description:
-      'Changes only the fields you send. Use isActive to re-enable a subscription textbee paused after repeated failures.',
+      'Changes only the fields you send. Use isActive to re-enable a subscription DuckPay paused after repeated failures.',
   })
   @ApiParam(WEBHOOK_ID_PARAM)
   @ApiResponse({

@@ -4,12 +4,10 @@ import { useRef } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import {
-  ArrowRight,
   KeyRound,
   Lock,
   Plus,
   Wallet,
-  Webhook,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,33 +16,8 @@ import AddDeviceDialog, {
   type AddDeviceHandle,
 } from './(components)/devices/add-device-dialog'
 import DuckPaySetupChecklist from './(components)/get-started/duckpay-setup-checklist'
-import { useDevices, useWebhooks } from '@/lib/api'
+import { useDevices } from '@/lib/api'
 import { useLicensingMe, usePaymentTransactions } from '@/lib/api/duckpay'
-
-function WebhooksSummaryRow() {
-  const { data: webhooks } = useWebhooks()
-  const activeCount = webhooks?.filter((w) => w.isActive).length ?? 0
-
-  return (
-    <Link
-      href='/dashboard/webhooks'
-      className='group flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:bg-muted/50'
-    >
-      <div className='rounded-full bg-primary/10 p-2'>
-        <Webhook className='h-4 w-4 text-primary' />
-      </div>
-      <div className='min-w-0 flex-1'>
-        <p className='text-sm font-medium'>Webhooks</p>
-        <p className='truncate text-xs text-muted-foreground'>
-          {activeCount > 0
-            ? `${activeCount} active webhook${activeCount === 1 ? '' : 's'} for payment.captured`
-            : 'Optional: receive HMAC-signed payment.captured webhooks for dual-side verification'}
-        </p>
-      </div>
-      <ArrowRight className='h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5' />
-    </Link>
-  )
-}
 
 export default function DashboardPage() {
   const { data: session } = useSession()
@@ -68,7 +41,7 @@ export default function DashboardPage() {
             Welcome back, {session?.user?.name?.split(' ')[0] || 'there'}
           </h2>
           <p className='hidden text-sm text-muted-foreground md:block'>
-            Manage your payment collector devices, read-only store API keys, and webhooks
+            Manage your Android devices, read-only store API keys, and webhooks
           </p>
         </div>
 
@@ -142,7 +115,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className='pb-2'>
             <CardTitle className='text-xs font-medium text-muted-foreground'>
-              Collector Devices
+              Linked Devices
             </CardTitle>
           </CardHeader>
           <CardContent className='text-2xl font-semibold tabular-nums'>
@@ -170,8 +143,6 @@ export default function DashboardPage() {
       <DuckPaySetupChecklist />
 
       <DeviceList />
-
-      <WebhooksSummaryRow />
     </div>
   )
 }

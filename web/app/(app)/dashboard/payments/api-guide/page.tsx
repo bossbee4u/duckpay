@@ -117,7 +117,7 @@ export default function PaymentsApiGuidePage() {
         code={`# Read-only Store Verification (backend only — never expose in browser)
 x-api-key: dp_live_sec_...   -> GET/POST /payments/verify, GET /payments/check, GET /payments/store/transactions
 
-# Android Collector Device (linked phone only)
+# Android Device (linked phone only)
 x-api-key: dp_dev_...        -> POST /payments/ingest, POST /payments/heartbeat, GET /payments/parser-rules`}
       />
 

@@ -1,10 +1,9 @@
 import { Brand } from './brand'
 
 export const Routes = {
-  landingPage: Brand.appUrl,
-  contribute: `${Brand.appUrl}/contribute`,
-  useCases: `${Brand.appUrl}/use-cases`,
-  quickstart: `${Brand.appUrl}/docs/quickstart`,
+  landingPage: '/',
+  pricing: '/#pricing',
+  quickstart: '/docs/quickstart',
   login: '/login',
   register: '/register',
   logout: '/logout',
@@ -14,9 +13,9 @@ export const Routes = {
   dashboard: '/dashboard',
   linkDevice: '/link-device',
 
-  downloadAndroidApp: `${Brand.appUrl}/download`,
-  privacyPolicy: `${Brand.appUrl}/privacy-policy`,
-  refundPolicy: `${Brand.appUrl}/refund-policy`,
-  termsOfService: `${Brand.appUrl}/terms-of-service`,
+  downloadAndroidApp: '/download',
+  privacyPolicy: '/privacy-policy',
+  refundPolicy: '/refund-policy',
+  termsOfService: '/terms-of-service',
   statusPage: `https://status.${Brand.domain}`,
 }

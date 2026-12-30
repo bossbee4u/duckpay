@@ -1,5 +1,6 @@
 'use client'
 
+import { RefreshCw, Check } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -12,13 +13,12 @@ import { Input } from '@/components/ui/input'
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-
+import { CopyButton } from '@/components/shared/copy-button'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import * as z from 'zod'
@@ -28,36 +28,28 @@ import { WEBHOOK_EVENTS } from '@/lib/constants'
 import { useToast } from '@/hooks/use-toast'
 import { useUpdateWebhook } from '@/lib/api'
 import { apiErrorMessage } from '@/lib/utils/errorHandler'
+import { cn } from '@/lib/utils'
 import { WebhookDeviceField } from './webhook-device-field'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+
+const PAYMENT_EVENTS = [
+  WEBHOOK_EVENTS.PAYMENT_CAPTURED,
+  WEBHOOK_EVENTS.PAYMENT_TEST,
+] as const
 
 const formSchema = z.object({
   name: z
     .string()
-    .max(64, { message: 'Name must be 64 characters or fewer' })
+    .max(64, { message: 'Max 64 characters' })
     .optional(),
-  deliveryUrl: z.string().url({ message: 'Please enter a valid URL' }),
+  deliveryUrl: z.string().url({ message: 'Enter a valid HTTPS URL' }),
   events: z.array(z.string()).min(1, { message: 'Select at least one event' }),
-  // Empty means every device.
   deviceIds: z.array(z.string()),
   isActive: z.boolean().default(true),
-  signingSecret: z.string().min(1, { message: 'Signing secret is required' }),
+  signingSecret: z
+    .string()
+    .min(20, { message: 'Minimum 20 characters' }),
 })
 
-// isActive is `.default(true)`, so zod's input type has it optional while the
-// output type has it guaranteed. The form holds the input shape; the submit
-// handler receives the output shape.
 type WebhookFormInput = z.input<typeof formSchema>
 type WebhookFormValues = z.output<typeof formSchema>
 
@@ -96,8 +88,8 @@ export function EditWebhookDialog({
     updateWebhook(payload, {
       onSuccess: () => {
         toast({
-          title: 'Success',
-          description: 'Webhook updated successfully',
+          title: 'Webhook updated',
+          description: 'Changes saved successfully.',
         })
         onOpenChange(false)
       },
@@ -111,148 +103,143 @@ export function EditWebhookDialog({
     })
   }
 
-  const message_events = [
-    'payment.captured',
-    'payment.test',
-    'MESSAGE_RECEIVED',
-    'MESSAGE_SENT',
-    'MESSAGE_DELIVERED',
-    'MESSAGE_FAILED',
-  ]
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[500px]'>
-        <DialogHeader>
-          <DialogTitle>Edit Webhook</DialogTitle>
-          <DialogDescription>
-            Update your webhook configuration.
+      <DialogContent className='max-h-[90vh] gap-4 overflow-y-auto p-5 sm:max-w-[460px]'>
+        <DialogHeader className='space-y-1'>
+          <DialogTitle className='text-base font-semibold'>
+            Edit Webhook
+          </DialogTitle>
+          <DialogDescription className='text-xs'>
+            Update endpoint URL, signing secret, or events.
           </DialogDescription>
         </DialogHeader>
+
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-6'>
-            <FormField
-              control={form.control}
-              name='name'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name (optional)</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder='e.g. Production CRM'
-                      {...field}
-                      value={field.value ?? ''}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    A short label to help you tell your webhooks apart
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+              <FormField
+                control={form.control}
+                name='name'
+                render={({ field }) => (
+                  <FormItem className='space-y-1.5'>
+                    <FormLabel className='text-xs'>Name (optional)</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder='e.g. My Store'
+                        className='h-9 text-sm'
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <WebhookDeviceField control={form.control} name='deviceIds' />
+            </div>
+
             <FormField
               control={form.control}
               name='deliveryUrl'
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Delivery URL</FormLabel>
+                <FormItem className='space-y-1.5'>
+                  <FormLabel className='text-xs'>Delivery URL</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder='https://api.example.com/webhooks'
+                      placeholder='https://yourstore.com/api/webhooks/duckpay'
+                      className='h-9 font-mono text-xs'
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription>
-                    The URL where webhook notifications will be sent via POST
-                    requests
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name='signingSecret'
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Signing Secret</FormLabel>
+                <FormItem className='space-y-1.5'>
+                  <FormLabel className='text-xs'>Signing Secret</FormLabel>
                   <FormControl>
-                    <div className='flex space-x-2'>
-                      <Input {...field} type='text' />
+                    <div className='flex items-center gap-1.5'>
+                      <Input
+                        {...field}
+                        type='text'
+                        className='h-9 font-mono text-xs'
+                      />
+                      <CopyButton value={field.value ?? ''} label='Signing secret' />
                       <Button
                         type='button'
                         variant='outline'
+                        size='icon'
+                        className='h-9 w-9 shrink-0'
+                        title='Generate new secret'
+                        aria-label='Generate new secret'
                         onClick={() => field.onChange(uuidv4())}
                       >
-                        Generate
+                        <RefreshCw className='h-3.5 w-3.5' />
                       </Button>
                     </div>
                   </FormControl>
-                  <FormDescription>
-                    Used to verify webhook payload authenticity
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name='events'
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Events</FormLabel>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant='outline'
-                          className='w-full justify-between'
-                        >
-                          {field.value && field.value.length > 0
-                            ? `${field.value.length} events selected`
-                            : 'Select events to subscribe to'}
-                        </Button>
-                      </FormControl>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className='w-full'>
-                      {message_events.map((event) => (
-                        <DropdownMenuCheckboxItem
+                <FormItem className='space-y-1.5'>
+                  <FormLabel className='text-xs'>Events</FormLabel>
+                  <div className='flex flex-wrap gap-2'>
+                    {PAYMENT_EVENTS.map((event) => {
+                      const selected = field.value?.includes(event) ?? false
+                      return (
+                        <button
                           key={event}
-                          checked={field.value?.includes(event) || false}
-                          onCheckedChange={(checked) => {
-                            const currentValues = field.value || []
-                            const newValues = checked
-                              ? [...currentValues, event]
-                              : currentValues.filter((v: string) => v !== event)
-                            field.onChange(newValues)
+                          type='button'
+                          aria-pressed={selected}
+                          onClick={() => {
+                            const current = field.value || []
+                            field.onChange(
+                              selected
+                                ? current.filter((v) => v !== event)
+                                : [...current, event]
+                            )
                           }}
-                          // 👇 prevent menu from closing
-                          onSelect={(e) => e.preventDefault()}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
+                            selected
+                              ? 'border-primary bg-primary/10 text-primary'
+                              : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                          )}
                         >
+                          {selected && <Check className='h-3 w-3' />}
                           {event}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <FormDescription>
-                    Choose the events you want to receive notifications for
-                  </FormDescription>
+                        </button>
+                      )
+                    })}
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <WebhookDeviceField control={form.control} name='deviceIds' />
-            <div className='flex justify-end space-x-2'>
+
+            <div className='flex items-center justify-end gap-2 border-t border-border pt-3'>
               <Button
                 type='button'
                 variant='outline'
+                size='sm'
                 onClick={() => onOpenChange(false)}
               >
                 Cancel
               </Button>
-              <Button type='submit' disabled={isPending}>
-                {isPending ? 'Updating...' : 'Update'}
+              <Button type='submit' size='sm' disabled={isPending}>
+                {isPending ? 'Saving…' : 'Save Changes'}
               </Button>
             </div>
           </form>

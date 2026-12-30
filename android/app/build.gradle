@@ -61,7 +61,7 @@ android {
             versionNameSuffix "-dev"
             buildConfigField "String", "API_BASE_URL", '"http://192.168.119.210:3001/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"development"'
-            resValue "string", "app_name", "DuckPay (Dev)"
+            resValue "string", "app_name", "DuckPay"
         }
 
         prod {

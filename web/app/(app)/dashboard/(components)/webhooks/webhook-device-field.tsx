@@ -71,15 +71,15 @@ export function WebhookDeviceField<T extends FieldValues>({
         ]
 
         return (
-          <FormItem>
-            <FormLabel>Devices</FormLabel>
+          <FormItem className='space-y-1.5'>
+            <FormLabel className='text-xs'>Devices</FormLabel>
             <Popover>
               <PopoverTrigger asChild>
                 <FormControl>
                   <Button
                     type='button'
                     variant='outline'
-                    className='w-full justify-between font-normal'
+                    className='h-9 w-full justify-between font-normal text-sm'
                   >
                     <span className='truncate'>
                       {deviceSelectionLabel(
@@ -133,11 +133,11 @@ export function WebhookDeviceField<T extends FieldValues>({
                 })}
               </PopoverContent>
             </Popover>
-            <FormDescription>
-              {removedIds.length > 0
-                ? 'A selected device was removed. Untick it or pick another device.'
-                : 'Pick the devices whose messages this webhook gets, or keep All devices.'}
-            </FormDescription>
+            {removedIds.length > 0 && (
+              <FormDescription className='text-xs'>
+                A selected device was removed. Untick it or pick another device.
+              </FormDescription>
+            )}
             <FormMessage />
           </FormItem>
         )

@@ -62,7 +62,7 @@ export function AgentSetupPromptCard() {
             <CardTitle className='text-base'>AI Agent Setup Prompt</CardTitle>
           </div>
           <CardDescription>
-            Copy a ready-made prompt for your coding agent to integrate read-only verification and optional webhooks into your store.
+            Copy prompt for your coding agent to integrate into your store.
           </CardDescription>
         </div>
         <div className='flex flex-wrap items-center gap-2'>
@@ -106,7 +106,7 @@ export function AgentSetupPromptCard() {
             onCheckedChange={setIncludeWebhook}
           />
           <Label htmlFor='agent-prompt-webhook' className='text-xs text-muted-foreground'>
-            Include dual-side webhook
+            Include webhooks
           </Label>
         </div>
       </CardContent>

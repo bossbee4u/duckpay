@@ -1,9 +1,11 @@
 import {
+  BarChart3,
+  KeyRound,
   LayoutDashboard,
+  LifeBuoy,
   Shield,
   UserCircle,
   Wallet,
-  Webhook,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -26,7 +28,7 @@ export const navItems: NavItem[] = [
     icon: Wallet,
     match: '/dashboard/payments',
   },
-  { href: '/dashboard/webhooks', label: 'Webhooks', icon: Webhook },
+  { href: '/dashboard/api-key', label: 'API Keys', icon: KeyRound },
   {
     href: '/dashboard/admin',
     label: 'Admin',
@@ -35,10 +37,22 @@ export const navItems: NavItem[] = [
     adminOnly: true,
   },
   {
-    href: '/dashboard/account/billing',
+    href: '/dashboard/usage',
+    label: 'Usage',
+    icon: BarChart3,
+    mobileHidden: true,
+  },
+  {
+    href: '/dashboard/account',
     label: 'Account',
     icon: UserCircle,
     match: '/dashboard/account',
+  },
+  {
+    href: '/dashboard/support',
+    label: 'Support',
+    icon: LifeBuoy,
+    mobileHidden: true,
   },
 ]
 

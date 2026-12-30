@@ -425,7 +425,7 @@ export class WebhookService {
       if (existingCount >= webhookLimit) {
         throw new HttpException(
           {
-            message: `Your plan allows up to ${webhookLimit} webhook subscription${webhookLimit === 1 ? '' : 's'} and you have ${existingCount}. Delete one, upgrade your plan, or contact support@textbee.dev for a higher limit.`,
+            message: `Your plan allows up to ${webhookLimit} webhook subscription${webhookLimit === 1 ? '' : 's'} and you have ${existingCount}. Delete one, upgrade your plan, or contact support@duckpay.com for a higher limit.`,
             hasReachedLimit: true,
             webhookLimit,
             webhookCount: existingCount,
@@ -969,9 +969,6 @@ export class WebhookService {
           [BRAND_WEBHOOK_HEADERS.event]: webhookNotification.event,
           [BRAND_WEBHOOK_HEADERS.timestamp]: timestamp,
           [BRAND_WEBHOOK_HEADERS.signature]: `t=${timestamp},v1=${timestampedSignature}`,
-          'X-Signature': signature,
-          'X-Textbee-Timestamp': timestamp,
-          'X-Textbee-Signature': `t=${timestamp},v1=${timestampedSignature}`,
         },
         // Send the signed string as is, without re-serializing it.
         transformRequest: [(data) => data],
@@ -1280,7 +1277,7 @@ export class WebhookService {
       deletedAt: null,
     })
 
-    const ctaUrlBase = process.env.FRONTEND_URL || 'https://app.textbee.dev'
+    const ctaUrlBase = process.env.FRONTEND_URL || 'https://duckpay.com'
     const disabledInThisRun: {
       subscriptionId: string
       deliveryUrl: string
@@ -1355,7 +1352,7 @@ export class WebhookService {
       try {
         await this.mailService.sendEmailFromTemplate({
           to: user.email,
-          subject: 'Your webhook was paused – textbee',
+          subject: 'Your webhook was paused – DuckPay',
           template: 'webhook-subscription-disabled',
           context: {
             name: firstName(user.name),

@@ -117,7 +117,7 @@ export default function PaymentsPage() {
     <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
       <PageHeader
         title='Payments'
-        description='Captured wallet and bank payment notifications exposed via read-only Store API & optional signed webhooks.'
+        description='Captured wallet and bank payment notifications from devices.'
         icon={Wallet}
         actions={
           <div className='flex flex-wrap items-center gap-2'>
@@ -240,7 +240,7 @@ export default function PaymentsPage() {
               <CheckCircle2 className='mx-auto mb-2 h-8 w-8 text-muted-foreground' />
               <p className='text-sm font-medium'>No captured payments yet</p>
               <p className='mt-1 text-xs text-muted-foreground'>
-                Pair an Android collector device and enable wallet notifications to start capturing payments.
+                Pair an Android device and enable wallet notifications to start capturing payments.
               </p>
             </div>
           ) : (

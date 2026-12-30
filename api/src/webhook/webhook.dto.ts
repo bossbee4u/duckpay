@@ -15,8 +15,8 @@ export class CreateWebhookDto {
     type: String,
     required: true,
     description:
-      'URL textbee POSTs events to. Must be http or https and publicly reachable. Private and loopback hosts are rejected.',
-    example: 'https://example.com/textbee/webhook',
+      'URL DuckPay POSTs events to. Must be http or https and publicly reachable. Private and loopback hosts are rejected.',
+    example: 'https://yourstore.com/api/webhooks/duckpay',
   })
   deliveryUrl: string
 
@@ -24,7 +24,7 @@ export class CreateWebhookDto {
     type: String,
     required: true,
     description:
-      'Shared secret, at least 20 characters. textbee signs every delivery with it so your endpoint can verify the request came from textbee. `X-Textbee-Signature` carries `t=<timestamp>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<timestamp>.<raw body>`. Verify v1, then reject the request if the signed t is more than 300 seconds from your current time. `X-Textbee-Timestamp` repeats t in unix seconds. `X-Signature` (hex HMAC-SHA256 of the raw body) is still sent for older receivers.',
+      'Shared secret, at least 20 characters. DuckPay signs every delivery with it so your endpoint can verify the request came from DuckPay. `X-DuckPay-Signature` carries `t=<timestamp>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<timestamp>.<raw body>`. Verify v1, then reject the request if the signed t is more than 300 seconds from your current time. `X-DuckPay-Timestamp` repeats t in unix seconds.',
   })
   signingSecret?: string
 
@@ -33,7 +33,7 @@ export class CreateWebhookDto {
     isArray: true,
     enum: WebhookEvent,
     description: 'Events to deliver. At least one is required.',
-    example: [WebhookEvent.MESSAGE_RECEIVED],
+    example: [WebhookEvent.PAYMENT_CAPTURED],
   })
   events: WebhookEvent[]
 
@@ -61,7 +61,7 @@ export class UpdateWebhookDto {
     type: Boolean,
     required: false,
     description:
-      'Whether deliveries are attempted. Set it to true to re-enable a subscription textbee paused after repeated failures.',
+      'Whether deliveries are attempted. Set it to true to re-enable a subscription DuckPay paused after repeated failures.',
   })
   isActive: boolean
 
@@ -70,7 +70,7 @@ export class UpdateWebhookDto {
     required: false,
     description:
       'New delivery URL. Same rules as on create: http or https, no private or loopback hosts.',
-    example: 'https://example.com/textbee/webhook',
+    example: 'https://yourstore.com/api/webhooks/duckpay',
   })
   deliveryUrl: string
 
@@ -86,7 +86,7 @@ export class UpdateWebhookDto {
     isArray: true,
     enum: WebhookEvent,
     description: 'Replacement event list. Cannot be empty.',
-    example: [WebhookEvent.MESSAGE_RECEIVED, WebhookEvent.MESSAGE_DELIVERED],
+    example: [WebhookEvent.PAYMENT_CAPTURED, WebhookEvent.PAYMENT_TEST],
   })
   events: WebhookEvent[]
 
@@ -108,7 +108,7 @@ export class WebhookNoteDTO {
   @ApiProperty({
     type: String,
     description:
-      'What textbee recorded, for example why the subscription was paused.',
+      'What DuckPay recorded, for example why the subscription was paused.',
   })
   text: string
 }
@@ -130,7 +130,7 @@ export class WebhookSubscriptionDTO {
   @ApiProperty({
     type: Boolean,
     description:
-      'Whether deliveries are attempted. textbee pauses subscriptions that keep failing.',
+      'Whether deliveries are attempted. DuckPay pauses subscriptions that keep failing.',
   })
   isActive: boolean
 
@@ -194,7 +194,7 @@ export class WebhookSubscriptionDTO {
   @ApiProperty({
     type: [WebhookNoteDTO],
     required: false,
-    description: 'Notes textbee added, such as an auto-pause reason.',
+    description: 'Notes DuckPay added, such as an auto-pause reason.',
   })
   notes?: WebhookNoteDTO[]
 
@@ -202,7 +202,7 @@ export class WebhookSubscriptionDTO {
     type: Number,
     example: 2,
     description:
-      'Signature scheme of deliveries. 2 means each delivery carries `X-Textbee-Timestamp` and `X-Textbee-Signature` (`t=<timestamp>,v1=<signature>`) as well as `X-Signature`.',
+      'Signature scheme of deliveries. 2 means each delivery carries `X-DuckPay-Event`, `X-DuckPay-Timestamp`, and `X-DuckPay-Signature` (`t=<timestamp>,v1=<signature>`).',
   })
   signatureVersion: number
 
@@ -254,7 +254,7 @@ export class WebhookNotificationDTO {
 
   @ApiProperty({
     type: Object,
-    description: 'Exact JSON body textbee POSTed to your endpoint.',
+    description: 'Exact JSON body DuckPay POSTed to your endpoint.',
   })
   payload: object
 
@@ -262,7 +262,7 @@ export class WebhookNotificationDTO {
     type: String,
     enum: ['pending', 'retrying', 'delivered', 'failed'],
     description:
-      'Delivery state. Retrying means textbee will try again, failed means it gave up after 10 attempts.',
+      'Delivery state. Retrying means DuckPay will try again, failed means it gave up after 10 attempts.',
   })
   computedStatus: string
 
@@ -303,7 +303,7 @@ export class WebhookNotificationDTO {
   @ApiProperty({
     type: Date,
     required: false,
-    description: 'When textbee stopped retrying.',
+    description: 'When DuckPay stopped retrying.',
   })
   deliveryAttemptAbortedAt?: Date
 

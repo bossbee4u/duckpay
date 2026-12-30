@@ -18,7 +18,7 @@ import { Routes } from '@/config/routes'
 export type SearchGroup =
   | 'Overview'
   | 'Payments'
-  | 'Webhooks'
+  | 'API'
   | 'Account'
   | 'Resources'
 
@@ -58,20 +58,12 @@ export const searchEntries: SearchEntry[] = [
     keywords: ['api', 'docs', 'curl', 'verify', 'integration', 'prompt', 'cursor', 'claude', 'antigravity', 'codex'],
   },
   {
-    href: '/dashboard/webhooks',
-    label: 'Webhooks',
-    group: 'Webhooks',
+    href: '/dashboard/api-key',
+    label: 'API & Webhooks',
+    group: 'API',
     icon: Webhook,
-    description: 'HMAC-signed payment.captured endpoints',
-    keywords: ['webhook', 'endpoint', 'callback', 'events', 'hmac', 'signature', 'url'],
-  },
-  {
-    href: '/dashboard/webhooks/deliveries',
-    label: 'Webhook deliveries',
-    group: 'Webhooks',
-    icon: ListChecks,
-    description: 'Delivery attempts and failures',
-    keywords: ['deliveries', 'delivery', 'logs', 'failed', 'retry', 'attempts', 'payload'],
+    description: 'Store API key and HMAC-signed payment.captured webhooks',
+    keywords: ['api', 'api key', 'store key', 'dp_live_sec', 'webhook', 'endpoint', 'callback', 'events', 'hmac', 'signature', 'url'],
   },
   {
     href: '/dashboard/account/billing',
@@ -119,7 +111,7 @@ export const searchEntries: SearchEntry[] = [
     group: 'Resources',
     icon: Download,
     external: true,
-    keywords: ['apk', 'install', 'download', 'android', 'phone', 'collector'],
+    keywords: ['apk', 'install', 'download', 'android', 'phone', 'device'],
   },
   {
     href: Routes.quickstart,
@@ -142,7 +134,7 @@ export const searchEntries: SearchEntry[] = [
 export const searchGroupOrder: SearchGroup[] = [
   'Overview',
   'Payments',
-  'Webhooks',
+  'API',
   'Account',
   'Resources',
 ]

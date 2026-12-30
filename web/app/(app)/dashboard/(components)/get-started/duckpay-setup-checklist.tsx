@@ -42,7 +42,7 @@ export default function DuckPaySetupChecklist() {
 
   const hasStoreKey = Boolean(
     licensing?.apiKey ||
-      licensing?.keys?.some((k) => k.scope === 'STORE_READ')
+    licensing?.keys?.some((k) => k.scope === 'STORE_READ')
   )
   const hasDevice =
     (devices?.length ?? 0) > 0 ||
@@ -53,19 +53,19 @@ export default function DuckPaySetupChecklist() {
   const steps: SetupStep[] = [
     {
       id: 'api-key',
-      title: 'Create a read-only Store API Key',
+      title: 'Create API Key',
       description:
-        'Generate a dp_live_sec_* key so your store can verify payments safely (read-only access).',
+        'Generate a key so your store can verify payments instanly.',
       done: hasStoreKey,
-      href: '/dashboard/account/billing',
+      href: '/dashboard/api-key#store-keys',
       cta: hasStoreKey ? 'Manage keys' : 'Create key',
       icon: KeyRound,
     },
     {
       id: 'device',
-      title: 'Link your Android collector device',
+      title: 'Link Your Android Device',
       description:
-        'Pair your phone via Device Link or a scoped dp_dev_* device key to forward wallet notifications.',
+        'Pair your phone via Device Link or device key to receive payments notifications.',
       done: hasDevice,
       href: '/dashboard/account/billing#device-keys',
       cta: hasDevice ? 'Manage devices' : 'Link device',
@@ -73,9 +73,9 @@ export default function DuckPaySetupChecklist() {
     },
     {
       id: 'first-tx',
-      title: 'Receive your first transaction',
+      title: 'Receive first transaction',
       description:
-        'Send a small Easypaisa, JazzCash, SadaPay, or NayaPay payment to confirm capture & parsing.',
+        'Send a small payment to confirm capture & parsing.',
       done: hasTransaction,
       href: '/dashboard/payments',
       cta: hasTransaction ? 'View payments' : 'Open payments',
@@ -83,12 +83,12 @@ export default function DuckPaySetupChecklist() {
     },
     {
       id: 'webhook',
-      title: 'Set up dual-side webhook',
+      title: 'Set up webhook',
       description:
-        'Optional: receive HMAC-SHA256 signed payment.captured events alongside the read-only API.',
+        'Receive payment notifications with signed events to sync payment status across your systems.',
       done: hasWebhook,
       optional: true,
-      href: '/dashboard/webhooks',
+      href: '/dashboard/api-key',
       cta: hasWebhook ? 'Manage webhooks' : 'Add webhook',
       icon: Webhook,
     },

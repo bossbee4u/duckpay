@@ -55,20 +55,28 @@ const nextConfig = {
   async redirects() {
     return [
       {
-        source: '/',
-        destination: '/dashboard',
-        permanent: true,
-      },
-      {
         source: '/android',
-        destination: 'https://textbee.dev/download',
+        destination: '/download',
         permanent: false,
       },
-      // The invite itself lives behind textbee.dev/discord, so it can rotate
-      // in one place.
       {
-        source: '/discord',
-        destination: 'https://textbee.dev/discord',
+        source: '/docs',
+        destination: '/docs/quickstart',
+        permanent: false,
+      },
+      {
+        source: '/privacy',
+        destination: '/privacy-policy',
+        permanent: false,
+      },
+      {
+        source: '/terms',
+        destination: '/terms-of-service',
+        permanent: false,
+      },
+      {
+        source: '/dashboard/webhooks',
+        destination: '/dashboard/api-key',
         permanent: false,
       },
     ]
