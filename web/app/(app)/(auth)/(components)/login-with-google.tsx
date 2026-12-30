@@ -128,7 +128,7 @@ function GoogleLoginButton({ showLastUsed }: { showLastUsed: boolean }) {
         <GoogleLogin
           onSuccess={onGoogleLoginSuccess}
           onError={onGoogleLoginError}
-          useOneTap={true}
+          useOneTap={false}
           width={buttonWidth}
           size='large'
           shape='rectangular'
