@@ -43,8 +43,25 @@ import { AdminModule } from './admin/admin.module'
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: async (configService: ConfigService) => {
-        return {
-          redis: configService.get('REDIS_URL'),
+        const redisUrl = configService.get<string>('REDIS_URL')?.trim()
+        if (!redisUrl) {
+          return { redis: undefined }
+        }
+        try {
+          const parsed = new URL(redisUrl)
+          const db = parsed.pathname?.slice(1)
+          return {
+            redis: {
+              host: parsed.hostname,
+              port: Number(parsed.port) || 6379,
+              username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+              password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+              ...(db && /^\d+$/.test(db) ? { db: Number(db) } : {}),
+              ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
+            },
+          }
+        } catch {
+          return { redis: redisUrl }
         }
       },
     }),
