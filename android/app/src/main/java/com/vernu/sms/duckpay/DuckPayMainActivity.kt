@@ -3,6 +3,8 @@ package com.vernu.sms.duckpay
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vernu.sms.BuildConfig
 import com.vernu.sms.ui.theme.StatusColors
@@ -115,6 +118,11 @@ private fun isNotificationListenerGranted(context: Context): Boolean {
         ?: return false
     val target = ComponentName(context, PaymentNotificationListener::class.java).flattenToString()
     return flat.split(":").any { it.equals(target, ignoreCase = true) || it.contains(PaymentNotificationListener::class.java.simpleName) }
+}
+
+private fun getBatteryPercent(context: Context): Int {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return -1
+    return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 }
 
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
@@ -255,10 +263,13 @@ private fun DuckPayHomeScreen(
     val scope = rememberCoroutineScope()
     val hasNotifAccess = remember(resumeTick) { isNotificationListenerGranted(context) }
     val ignoringBattery = remember(resumeTick) { isIgnoringBatteryOptimizations(context) }
+    val batteryPct = remember(resumeTick) { getBatteryPercent(context) }
     val hasDeviceKey = remember(resumeTick) { settings.getDeviceKey().isNotBlank() }
+    var keepAlive by remember { mutableStateOf(settings.forwardingEnabled) }
     var pingStatus by remember { mutableStateOf<String?>(null) }
     var pinging by remember { mutableStateOf(false) }
 
+    val okCount = remember(logs) { logs.count { it.badge.contains("OK") } }
     val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     LazyColumn(
@@ -345,6 +356,42 @@ private fun DuckPayHomeScreen(
                             )
                         }
                         Switch(checked = forwardingEnabled, onCheckedChange = onToggleForwarding)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text("24/7 Keep-Alive Service", fontWeight = FontWeight.Medium)
+                            Text(
+                                "Prevents OEM battery killers from stopping capture",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = keepAlive,
+                            onCheckedChange = { enabled ->
+                                keepAlive = enabled
+                                if (enabled) DuckPayForegroundService.start(context)
+                                else DuckPayForegroundService.stop(context)
+                            },
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Battery / Forwarded", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "${if (batteryPct >= 0) "$batteryPct%" else "—"} · $okCount / ${logs.size} OK",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
 
                     Row(
@@ -625,5 +672,54 @@ private fun DuckPaySettingsScreen(settings: DuckPaySettingsManager) {
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "DuckPay Home — Light")
+@Composable
+private fun DuckPayPreviewLight() {
+    TextbeeTheme(darkTheme = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "DuckPay",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text("Forwarding Active", fontWeight = FontWeight.Medium)
+                            Text(
+                                "Watching 4 wallets · 24/7 service on",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = true, onCheckedChange = {})
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckPay Home — Dark")
+@Composable
+private fun DuckPayPreviewDark() {
+    TextbeeTheme(darkTheme = true) {
+        DuckPayPreviewLight()
     }
 }

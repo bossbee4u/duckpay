@@ -40,7 +40,6 @@
     "@nestjs/schedule": "^12.0.4",
     "@nestjs/swagger": "^12.1.2",
     "@nestjs/throttler": "^6.8.0",
-    "@polar-sh/sdk": "^1.3.2",
     "axios": "^1.21.1",
     "bcryptjs": "^3.0.3",
     "bowser": "2.15.1",

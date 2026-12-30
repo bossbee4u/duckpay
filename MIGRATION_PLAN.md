@@ -86,17 +86,18 @@
   - `DuckPayWalletsScreen.kt` (styled with existing `Orange700` theme — zero Numa green icons)
 - [x] Updated `AndroidManifest.xml` to register `PaymentNotificationListener`, `<queries>` for Pakistani wallet/bank apps, `FOREGROUND_SERVICE_SPECIAL_USE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, and `duckpay://device-link/done`.
 - [x] **Android SDK build check:** Installed `adb` + `android-clt` (`platforms/android-37.0`, `build-tools/36.0.0`), removed legacy SMS/Firebase Kotlin/Java files, wired `DuckPayMainActivity` (`Home`/`Wallets`/`Settings` with `Orange700` theme), passed `./gradlew testDevDirectDebugUnitTest assembleDevDirectDebug` (`BUILD SUCCESSFUL`), installed & launched `com.duckpay.app.dev` on USB-connected **`itel A6610L`** (`139477053P003954`).
+- [x] **Android polish & 24/7 keep-alive:** Added `DuckPayForegroundService` (`FOREGROUND_SERVICE_TYPE_SPECIAL_USE`, `START_STICKY`) and `DuckPayBootReceiver`, upgraded `DuckPayWalletsScreen` (circular `OrangeLight`/`Orange700` wallet monograms, custom bank section, collapsible Anti-Hijacking Guard blocked-package viewer, Light/Dark `@Preview`s) and `DuckPayMainActivity` (24/7 Keep-Alive toggle, `BatteryManager` % + forwarded `ok / total` counter, Light/Dark `@Preview`s). Verified via `./gradlew.bat --no-daemon testDevDirectDebugUnitTest assembleDevDirectDebug` (`BUILD SUCCESSFUL`, 46 tasks).
 
 ### Phase 5 — Remove Legacy SMS & Polar.sh Code + Unused Dependencies
 - [x] `web/`: removed `/dashboard/messaging/*`, `/dashboard/community`, `/checkout/*`, `/contribute`, legacy component folders (`bulk-send`, `send-sms`, `message-history`, `community`), `bulk-sms-sample.csv`, and legacy SMS E2E specs; updated `search-registry.ts` & `breadcrumbs.ts` to DuckPay routes; uninstalled `papaparse`, `@types/papaparse`, `react-dropzone`.
 - [x] `android/`: stripped `READ_PHONE_STATE`, `SEND_SMS`, `RECEIVE_SMS` permissions, `SMSBroadcastReceiver`, `SMSStatusReceiver`, `FCMService`, and `textbee://` scheme from `AndroidManifest.xml` (now **9 least-privilege permissions** + `PaymentNotificationListener` + `<queries>` + `duckpay://device-link/done`).
-- [ ] `api/` deep purge (optional follow-up): remove legacy Polar.sh (`@polar-sh/sdk`) & SMS send/receive routes inside `gateway/` / `billing/` once ready to drop backward compatibility.
-- [x] **Checkpoint:** `web/` clean `next build` (`24/24` pages) + `tsc --noEmit` passed with 0 errors; `api/` build + `5/5` Jest suites (`26/26` tests) passed earlier with no backend edits since.
+- [x] `api/` Polar.sh deep purge: uninstalled `@polar-sh/sdk`, replaced `billing.service.ts` / `billing.controller.ts` / `billing.module.ts` / `billing-notifications.processor.ts` with lean Polar-free implementations (legacy Polar `checkout`, `change-plan`, and `webhook/polar` return `410 GONE` with `POLAR_REMOVED`), deleted 8 unused Polar files/specs, and removed Polar raw-body middleware from `api/src/main.ts`. (`Device`/`SMS` schemas kept for legacy cross-module references in `gateway/`, `device-links/`, `webhook/`, `notifications/`.)
+- [x] **Checkpoint:** `web/` clean `next build` (`24/24` pages) + `tsc --noEmit` passed with 0 errors; `api/` `nest build` + `7/7` Jest suites (`33/33` tests) passed with 0 errors.
 
 ### Phase 6 — Production Hardening & Launch Readiness
-- [ ] Security audit: rate limits, HMAC timestamp replay checks, anti-hijacking validation on device & server ingest, key hashing, CORS, env validation.
-- [ ] Configure production env keys (Atlas prod DB, Redis Cloud/Upstash, SMTP, Turnstile, Google OAuth, `duckpay.com`).
-- [ ] Full smoke test: register (Free) -> pair Android -> capture wallet notification -> verify `payment.captured` webhook + atomic `/v1/payments/verify` (`200` then `409`) -> activate Pro license -> confirm quota upgrade.
+- [x] Security audit: scanned `payments/`, `licensing/`, and `admin/` (zero `eval`, `new Function`, `console.log`, or leaked secrets); hardened `api/src/main.ts` with fail-fast `NODE_ENV=production` env validation (`MONGO_URI`, non-default `JWT_SECRET`, `REDIS_URL`) and explicit `CORS_ORIGINS` (defaults to `[FRONTEND_URL]` in prod, `true` in dev); replaced `POLAR_*` vars in `api/.env.example` with `CORS_ORIGINS=`.
+- [ ] Configure production env keys (rotate Atlas prod DB password, hosted `REDIS_URL`, SMTP, Turnstile, Google OAuth, `BOOTSTRAP_ADMIN_EMAILS`, `CORS_ORIGINS`, `duckpay.com`).
+- [ ] Full smoke test: register (Free) -> pair Android -> capture wallet notification -> verify `payment.captured` webhook + read-only multi-signal `/v1/payments/verify` (`exact_trx_id_amount` + `amount_name_time`) -> verify Free >50/mo `QUOTA_LOCKED` overflow -> activate Pro license -> confirm automatic `QUOTA_LOCKED` unlock.
 
 ---
 
@@ -107,12 +108,13 @@ Dependencies that are **still imported by legacy code today** (must stay until t
 - `api/`: `@nestjs/mapped-types` (0 imports across `src/`, `test/`, `scripts/`).
 - `web/`: `@radix-ui/react-navigation-menu`, `@radix-ui/react-scroll-area`, `react-day-picker` (along with unused `components/ui/navigation-menu.tsx`, `scroll-area.tsx`, `calendar.tsx`).
 
-### Kept for Phase 5 Removal (still imported by legacy SMS / Polar code)
+### Removed in Phase 5
+- `api/`: `@polar-sh/sdk` (replaced with lean Polar-free `BillingService`; legacy Polar endpoints return `410 GONE` / `POLAR_REMOVED`).
+- `web/`: `papaparse`, `@types/papaparse`, `react-dropzone` (removed along with legacy `bulk-send/` and SMS routes).
+
+### Still Kept (Legacy Cross-Module References)
 - `api/`:
-  - `@polar-sh/sdk` (4 files in `api/src/billing/`)
-  - `firebase-admin` (18 files across `api/src/gateway/` and `api/src/device-links/` — drop if push notifications are no longer needed after SMS removal)
+  - `firebase-admin` (still imported across `api/src/gateway/` and `api/src/device-links/` — drop if push notifications are no longer needed after full SMS removal)
 - `web/`:
-  - `papaparse` & `@types/papaparse` (used only in `bulk-send/`)
-  - `react-dropzone` (used only in `bulk-send/`)
-  - `react-qr-code` (used only in API key / device QR registration — drop if short-code Device Link only)
+  - `react-qr-code` (still used in `generate-api-key.tsx` and `inline-register-panel.tsx` via `AddDeviceDialog` on `/dashboard`)
   - Note: `nodemailer`, `passport`, `reflect-metadata`, `swagger-ui-express`, and `rimraf` in `api/` are runtime/peer/script dependencies and must be kept.

@@ -30,6 +30,21 @@ process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
 })
 
 async function bootstrap() {
+  const isProd = process.env.NODE_ENV === 'production'
+  if (isProd) {
+    const missing: string[] = []
+    if (!process.env.MONGO_URI?.trim()) missing.push('MONGO_URI')
+    if (!process.env.JWT_SECRET?.trim() || process.env.JWT_SECRET === 'secret') {
+      missing.push('JWT_SECRET (must be strong random value)')
+    }
+    if (!process.env.REDIS_URL?.trim()) missing.push('REDIS_URL')
+    if (missing.length > 0) {
+      throw new Error(
+        `Refusing to start in production with missing/unsafe env: ${missing.join(', ')}`,
+      )
+    }
+  }
+
   const app: NestExpressApplication = await NestFactory.create(AppModule)
   const PORT = process.env.PORT || 3001
 
@@ -88,10 +103,6 @@ async function bootstrap() {
     )
   }
 
-  app.use(
-    '/api/v1/billing/webhook/polar',
-    express.raw({ type: 'application/json' }),
-  )
   // SNS posts JSON as text/plain.
   app.use(
     '/api/v1/email/ses-events',
@@ -103,7 +114,16 @@ async function bootstrap() {
   // and gives conversion reporting a single useless IP for everyone.
   app.set('trust proxy', 1)
   // Browser clients can only read response headers that are listed here.
-  app.enableCors({ exposedHeaders: [IDEMPOTENT_REPLAYED_HEADER] })
+  const corsOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+    : isProd && process.env.FRONTEND_URL
+      ? [process.env.FRONTEND_URL.trim()]
+      : true
+  app.enableCors({
+    origin: corsOrigins,
+    credentials: true,
+    exposedHeaders: [IDEMPOTENT_REPLAYED_HEADER],
+  })
   await app.listen(PORT)
 }
 bootstrap()
