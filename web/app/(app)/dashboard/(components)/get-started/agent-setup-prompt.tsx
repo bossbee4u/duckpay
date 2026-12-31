@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Bot, Check, Copy, Sparkles } from 'lucide-react'
+import { Bot, Check, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,13 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
@@ -30,7 +23,6 @@ export function AgentSetupPromptCard() {
   const { toast } = useToast()
   const [agent, setAgent] = useState<AgentPresetId>('antigravity')
   const [includeWebhook, setIncludeWebhook] = useState(true)
-  const [previewOpen, setPreviewOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const prompt = buildAgentSetupPrompt({ agent, includeWebhook })
@@ -47,7 +39,7 @@ export function AgentSetupPromptCard() {
     } catch {
       toast({
         title: 'Copy failed',
-        description: 'Open preview to copy manually.',
+        description: 'Please try copying again.',
         variant: 'destructive',
       })
     }
@@ -65,24 +57,14 @@ export function AgentSetupPromptCard() {
             Copy prompt for your coding agent to integrate into your store.
           </CardDescription>
         </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => setPreviewOpen(true)}
-          >
-            <Sparkles className='mr-2 h-4 w-4' />
-            Preview
-          </Button>
-          <Button size='sm' onClick={handleCopy}>
-            {copied ? (
-              <Check className='mr-2 h-4 w-4' />
-            ) : (
-              <Copy className='mr-2 h-4 w-4' />
-            )}
-            {copied ? 'Copied' : 'Copy Prompt'}
-          </Button>
-        </div>
+        <Button size='sm' onClick={handleCopy}>
+          {copied ? (
+            <Check className='mr-2 h-4 w-4' />
+          ) : (
+            <Copy className='mr-2 h-4 w-4' />
+          )}
+          {copied ? 'Copied' : 'Copy Prompt'}
+        </Button>
       </CardHeader>
       <CardContent className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
         <div className='flex flex-wrap gap-1.5'>
@@ -110,30 +92,6 @@ export function AgentSetupPromptCard() {
           </Label>
         </div>
       </CardContent>
-
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className='max-w-2xl'>
-          <DialogHeader>
-            <DialogTitle>AI Agent Integration Prompt</DialogTitle>
-            <DialogDescription>
-              Paste this directly into{' '}
-              {AGENT_PRESETS.find((p) => p.id === agent)?.label}.
-            </DialogDescription>
-          </DialogHeader>
-          <pre className='max-h-[55vh] overflow-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-4 font-mono text-xs leading-relaxed'>
-            {prompt}
-          </pre>
-          <div className='flex justify-end gap-2'>
-            <Button variant='outline' onClick={() => setPreviewOpen(false)}>
-              Close
-            </Button>
-            <Button onClick={handleCopy}>
-              <Copy className='mr-2 h-4 w-4' />
-              Copy Prompt
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </Card>
   )
 }

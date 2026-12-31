@@ -7,7 +7,6 @@ import {
   KeyRound,
   Lock,
   Plus,
-  Wallet,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -47,19 +46,8 @@ export default function DashboardPage() {
 
         <div className='grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center'>
           <Button
-            asChild
             size='sm'
             className='max-md:h-12 max-md:rounded-xl max-md:text-sm'
-          >
-            <Link href='/dashboard/payments'>
-              <Wallet className='h-4 w-4' />
-              Payments
-            </Link>
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            className='hidden md:inline-flex'
             onClick={() => addDeviceRef.current?.open()}
           >
             <Plus className='h-4 w-4' />
@@ -71,7 +59,7 @@ export default function DashboardPage() {
             size='sm'
             className='max-md:h-12 max-md:rounded-xl max-md:text-sm'
           >
-            <Link href='/dashboard/account/billing'>
+            <Link href='/dashboard/api-key'>
               <KeyRound className='h-4 w-4' />
               API Keys
             </Link>

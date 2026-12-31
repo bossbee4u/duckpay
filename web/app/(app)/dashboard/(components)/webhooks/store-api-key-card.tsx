@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertCircle, KeyRound, PlusCircle, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertCircle, KeyRound, PlusCircle, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   Accordion,
   AccordionContent,
@@ -187,7 +187,11 @@ export default function StoreApiKeyCard() {
           variant='default'
           className='w-full sm:w-auto'
         >
-          <PlusCircle className='mr-2 h-4 w-4' />
+          {storeKeys.length > 0 ? (
+            <RefreshCw className='mr-2 h-4 w-4' />
+          ) : (
+            <PlusCircle className='mr-2 h-4 w-4' />
+          )}
           {rotateKey.isPending
             ? 'Generating…'
             : storeKeys.length > 0

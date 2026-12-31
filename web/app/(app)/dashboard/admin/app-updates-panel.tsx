@@ -50,7 +50,8 @@ export default function AdminAppUpdatesPanel({ enabled }: { enabled: boolean }) 
     onSuccess: () => {
       toast({
         title: 'App update saved',
-        description: 'Android devices will detect this release automatically.',
+        description:
+          'Homepage download button and Android devices will use this release automatically.',
       })
       queryClient.invalidateQueries({ queryKey: ['admin-system-settings'] })
     },

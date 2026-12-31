@@ -2,281 +2,373 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import {
   ArrowRight,
+  Bell,
+  Briefcase,
   Check,
+  Code2,
   Download,
+  Filter,
   KeyRound,
+  Layers,
+  QrCode,
+  RefreshCw,
   ShieldCheck,
+  ShoppingBag,
   Smartphone,
+  Store,
   Webhook,
   Zap,
 } from 'lucide-react'
 import { Brand } from '@/config/brand'
 import { Routes } from '@/config/routes'
 import { Button } from '@/components/ui/button'
+import { CodeShowcase } from './_components/code-showcase'
+import { DownloadSection } from './_components/download-section'
+import { PricingSection } from './_components/pricing-section'
+import { FaqSection } from './_components/faq-section'
 
 export const metadata: Metadata = {
-  title: `${Brand.name} — Instant Payment Notification Forwarder`,
+  title: `${Brand.name} — Turn your Android phone into a payment gateway`,
   description:
-    'Turn any Android phone into a secure payment verification bridge for Easypaisa, JazzCash, SadaPay, NayaPay, and Pakistani banks.',
+    'Instant payment verification for Easypaisa, JazzCash, SadaPay, NayaPay, and Pakistani banks. Zero per-transaction fees, read-only API, and optional HMAC webhooks.',
 }
 
-const wallets = [
-  { name: 'Easypaisa', code: 'EP', note: 'Wallet & QR' },
-  { name: 'JazzCash', code: 'JC', note: 'Wallet & QR' },
-  { name: 'SadaPay', code: 'SP', note: 'Instant transfers' },
-  { name: 'NayaPay', code: 'NP', note: 'Wallet & IBFT' },
-  { name: 'HBL', code: 'HB', note: 'Bank alerts' },
-  { name: 'MCB', code: 'MC', note: 'Bank alerts' },
-  { name: 'Alfalah', code: 'BA', note: 'Bank alerts' },
-  { name: 'Meezan', code: 'MZ', note: 'Bank alerts' },
+const stats = [
+  { label: 'Wallets & Banks', value: '8+', sub: 'Built-in parser rules' },
+  { label: 'Setup Time', value: '2 min', sub: '6-char code or QR pairing' },
+  { label: 'Per-Transaction Fee', value: '0%', sub: 'Payments go to you' },
+  { label: 'Key Encryption', value: 'AES-256', sub: 'Android KeyStore + SHA-256' },
 ]
 
-const steps = [
+const smallFeatures = [
   {
-    step: '01',
-    title: 'Create your Store API Key',
+    icon: QrCode,
+    title: '6-char & QR pairing',
     description:
-      'Generate a strictly read-only key (sk_live_*) for your checkout backend. It can only verify payments — never ingest or manage devices.',
+      'Link any Android device in seconds with a short XXX-XXX code or scannable QR code — no manual key pasting.',
   },
   {
-    step: '02',
-    title: 'Pair your Android device',
+    icon: Layers,
+    title: 'Offline bulk queue',
     description:
-      'Install the DuckPay app, link it with a short code, and enable notification access for your selected wallets only.',
-  },
-  {
-    step: '03',
-    title: 'Verify payments in real time',
-    description:
-      'Query GET /v1/payments/verify from your store or enable optional HMAC-signed payment.captured webhooks for dual-side confirmation.',
-  },
-]
-
-const features = [
-  {
-    icon: KeyRound,
-    title: 'Dual least-privilege keys',
-    description:
-      'Separate STORE_READ keys for your website and DEVICE_INGEST keys for your Android phone. Compromising one never exposes the other.',
+      'Incoming alerts save locally first and flush sequentially when online so bulk bursts or drops never lose a payment.',
   },
   {
     icon: ShieldCheck,
     title: 'Anti-Hijacking Guard',
     description:
-      'Blocks 17 spoof/cloner/mirroring packages and 6 suspicious substrings before notification text is ever read on the device.',
+      'Blocks 17 spoof/cloner packages and 6 suspicious substrings before notification text is ever read.',
   },
   {
-    icon: Zap,
-    title: 'Multi-signal read-only verify',
+    icon: Filter,
+    title: 'Incoming-only filter',
     description:
-      'Matches exact TxID + amount, or falls back to amount + sender name + time window when sender and receiver apps format IDs differently.',
+      'Automatically skips OTPs, promos, cashback alerts, and outgoing debits so only real payments count toward quota.',
   },
   {
     icon: Webhook,
-    title: 'Optional HMAC webhooks',
+    title: 'HMAC webhooks',
     description:
-      'Use API-only, webhook-only, or both. Every webhook is signed with X-DuckPay-Signature and backed by Bull/Redis retries.',
+      'Optional payment.captured webhooks signed with X-DuckPay-Signature and backed by Bull/Redis retries.',
   },
   {
-    icon: Smartphone,
-    title: '24/7 foreground service',
+    icon: RefreshCw,
+    title: 'Remote parser rules',
     description:
-      'Lightweight foreground service with boot auto-restart and OEM autostart guidance for itel, Infinix, Tecno, Xiaomi, Oppo, and Vivo.',
-  },
-  {
-    icon: Download,
-    title: 'Zero SMS or invasive permissions',
-    description:
-      'No SMS, Contacts, Camera, Microphone, Storage, or Accessibility permissions. Only Notification Listener access is used.',
+      'Add or tweak bank regex rules directly from the Admin Hub — Android devices sync them automatically.',
   },
 ]
 
-const plans = [
+const steps = [
   {
-    name: 'Free',
-    price: '$0',
-    period: 'No support',
-    description: 'For testing and trying out DuckPay.',
-    highlight: false,
-    items: [
-      '1 linked Android device',
-      '40 transactions / month',
-      '5 req/min store verify API',
-      '6-digit code & QR device pairing',
-      'No support',
-    ],
-    cta: 'Start free',
+    step: '01',
+    time: '30 sec',
+    title: 'Install the Android app',
+    description:
+      'Install DuckPay on any Android 8.0+ phone and grant Notification Access for your selected apps.',
+    href: Routes.downloadAndroidApp,
+    cta: 'Download APK →',
+  },
+  {
+    step: '02',
+    time: '30 sec',
+    title: 'Link your device',
+    description:
+      'Tap Get code or Scan QR in the app and approve it once from your DuckPay dashboard.',
     href: Routes.register,
+    cta: 'Create account →',
   },
   {
-    name: 'Starter',
-    price: 'Starter',
-    period: 'Basic support',
-    description: 'For small stores getting started.',
-    highlight: false,
-    items: [
-      '1 linked Android device',
-      '160 transactions / month',
-      '15 req/min store verify API',
-      'HMAC-signed webhooks',
-      'Basic support',
-    ],
-    cta: 'Get Starter',
-    href: '/dashboard/checkout?plan=STARTER',
+    step: '03',
+    time: '30 sec',
+    title: 'Create your API key',
+    description:
+      'Generate a strictly read-only sk_live_* key in API Keys to verify payments from your checkout server.',
+    href: Routes.quickstart,
+    cta: 'Read quick start →',
   },
   {
-    name: 'Pro',
-    price: 'Pro',
-    period: 'Most Popular',
-    description: 'For growing merchants needing more volume.',
-    highlight: true,
-    items: [
-      '3 linked Android devices',
-      '400 transactions / month',
-      '50 req/min store verify API',
-      'HMAC-signed webhooks',
-      'Priority support',
-    ],
-    cta: 'Get Pro',
-    href: '/dashboard/checkout?plan=PRO',
+    step: '04',
+    time: '30 sec',
+    title: 'Start verifying payments',
+    description:
+      'Query GET /payments/verify or subscribe to payment.captured webhooks for dual-side confirmation.',
+    href: '/#pricing',
+    cta: 'View plans →',
+  },
+]
+
+const useCases = [
+  {
+    icon: ShoppingBag,
+    title: 'E-commerce Checkout',
+    description:
+      'Confirm Easypaisa, JazzCash, SadaPay, and bank transfer orders automatically without manual screenshots.',
   },
   {
-    name: 'Enterprise',
-    price: 'Enterprise',
-    period: 'Priority support',
-    description: 'For high-volume multi-device operations.',
-    highlight: false,
-    items: [
-      '5 linked Android devices',
-      '1,000 transactions / month',
-      '100 req/min store verify API',
-      'HMAC-signed webhooks',
-      'Priority support',
-    ],
-    cta: 'Get Enterprise',
-    href: '/dashboard/checkout?plan=ENTERPRISE',
+    icon: Zap,
+    title: 'Digital Goods & SaaS',
+    description:
+      'Unlock downloads, licenses, and account credits the instant a customer transfer arrives.',
   },
+  {
+    icon: Store,
+    title: 'Social & WhatsApp Shops',
+    description:
+      'Manage incoming transfers across multiple shop phones from one unified web dashboard.',
+  },
+  {
+    icon: Smartphone,
+    title: 'POS & Retail Counters',
+    description:
+      'Verify wallet payments right at the counter without handing over your personal banking app.',
+  },
+  {
+    icon: KeyRound,
+    title: 'Subscriptions & Renewals',
+    description:
+      'Pair read-only verification with HMAC webhooks to renew customer plans automatically.',
+  },
+  {
+    icon: Briefcase,
+    title: 'Freelancers & Invoices',
+    description:
+      'Track incoming IBFT and wallet payments across HBL, MCB, Alfalah, and Meezan in one place.',
+  },
+]
+
+const comparison = [
+  {
+    label: 'Per-transaction fee',
+    duckpay: '0% — money goes straight to your wallet/bank',
+    other: '2.5% – 3.5% + fixed fee per order',
+  },
+  {
+    label: 'Monthly pricing',
+    duckpay: 'Flat PKR plans starting Free (40 tx/mo)',
+    other: 'High merchant setup + rolling reserves',
+  },
+  {
+    label: 'Setup time',
+    duckpay: 'Install APK, pair in 2 minutes, start verifying',
+    other: 'Weeks of paperwork & compliance review',
+  },
+  {
+    label: 'Settlement speed',
+    duckpay: 'Instant — funds land directly in your account',
+    other: 'T+2 to T+7 business day delays',
+  },
+  {
+    label: 'Wallets supported',
+    duckpay: 'Easypaisa, JazzCash, SadaPay, NayaPay, HBL, MCB, Alfalah, Meezan',
+    other: 'Limited or separate integrations required',
+  },
+]
+
+const sampleFeed = [
+  { app: 'Easypaisa', tx: 'TID8842103', amount: 'Rs. 1,500', status: 'Sent' },
+  { app: 'JazzCash', tx: 'TID9920144', amount: 'Rs. 3,200', status: 'Sent' },
+  { app: 'SadaPay', tx: 'SP449120', amount: 'Rs. 850', status: 'Waiting' },
 ]
 
 export default function HomePage() {
   return (
-    <div>
-      {/* Hero */}
+    <div className='bg-background'>
+      {/* HERO */}
       <section className='border-b border-border'>
-        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8'>
-          <div className='max-w-3xl'>
-            <p className='label-mono mb-4'>
-              Pakistan wallet & bank payment bridge
-            </p>
-            <h1 className='text-4xl font-semibold tracking-tight sm:text-5xl'>
-              Instant payment verification from your own Android phone.
+        <div className='mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:px-8'>
+          <div className='lg:col-span-7'>
+            <div className='inline-flex items-center gap-2 rounded-full border border-border bg-shell px-3 py-1 text-xs text-muted-foreground'>
+              <span className='h-1.5 w-1.5 rounded-full bg-primary' />
+              Instant payment verification for Pakistan
+            </div>
+
+            <h1 className='mt-5 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[54px]'>
+              Turn your Android phone into a payment gateway.
             </h1>
-            <p className='mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg'>
-              {Brand.name} forwards wallet and bank payment notifications to
-              your dashboard and exposes a strictly read-only verification API
-              plus optional HMAC webhooks — with zero SMS permissions.
+
+            <p className='mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg'>
+              No per-transaction fees, no merchant delays. Capture Easypaisa,
+              JazzCash, SadaPay, NayaPay, and bank alerts from your own phone
+              and verify orders with a simple read-only API.
             </p>
+
             <div className='mt-8 flex flex-wrap items-center gap-3'>
               <Button asChild size='lg'>
                 <Link href={Routes.register}>
-                  Create free account
+                  Start free
                   <ArrowRight className='ml-2 h-4 w-4' />
                 </Link>
               </Button>
               <Button asChild variant='outline' size='lg'>
-                <Link href={Routes.downloadAndroidApp}>
-                  <Download className='mr-2 h-4 w-4' />
-                  Download Android app
-                </Link>
-              </Button>
-              <Button asChild variant='ghost' size='lg'>
-                <Link href={Routes.quickstart}>Read quick start</Link>
+                <Link href='/#how-it-works'>See how it works</Link>
               </Button>
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Supported Wallets & Banks */}
-      <section className='border-b border-border bg-shell/40'>
-        <div className='mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8'>
-          <div className='mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end'>
-            <div>
-              <p className='label-mono'>Supported parsers</p>
-              <h2 className='mt-1 text-xl font-semibold tracking-tight'>
-                8 bundled Pakistani wallet & bank rules
-              </h2>
+            <div className='mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground'>
+              <span className='inline-flex items-center gap-1.5'>
+                <Check className='h-3.5 w-3.5 text-primary' />
+                Free plan included
+              </span>
+              <span className='inline-flex items-center gap-1.5'>
+                <Check className='h-3.5 w-3.5 text-primary' />
+                Setup in 2 minutes
+              </span>
+              <span className='inline-flex items-center gap-1.5'>
+                <Check className='h-3.5 w-3.5 text-primary' />
+                No credit card required
+              </span>
             </div>
-            <p className='text-sm text-muted-foreground'>
-              Plus custom package & regex rules from the admin hub.
-            </p>
           </div>
-          <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-            {wallets.map((wallet) => (
-              <div
-                key={wallet.name}
-                className='flex items-center gap-3 rounded-lg border border-border bg-card p-3.5'
-              >
-                <span className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 font-mono text-xs font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
-                  {wallet.code}
-                </span>
-                <div className='min-w-0'>
-                  <p className='truncate text-sm font-medium'>{wallet.name}</p>
-                  <p className='truncate text-xs text-muted-foreground'>
-                    {wallet.note}
-                  </p>
+
+          {/* Phone Preview Mockup */}
+          <div className='flex justify-center lg:col-span-5 lg:justify-end'>
+            <div className='w-full max-w-[300px] rotate-1 rounded-[2.2rem] border-4 border-foreground/15 bg-card p-3 shadow-xl'>
+              <div className='mx-auto mb-3 h-1.5 w-14 rounded-full bg-border' />
+              <div className='space-y-2.5 rounded-[1.5rem] bg-shell p-3.5'>
+                <div className='flex items-center justify-between'>
+                  <span className='text-sm font-bold text-primary'>DuckPay</span>
+                  <span className='rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                    Live
+                  </span>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className='border-b border-border'>
-        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8'>
-          <p className='label-mono'>How it works</p>
-          <h2 className='mt-1 text-2xl font-semibold tracking-tight sm:text-3xl'>
-            Go live in three steps
-          </h2>
-          <div className='mt-8 grid gap-6 md:grid-cols-3'>
-            {steps.map((item) => (
-              <div
-                key={item.step}
-                className='rounded-xl border border-border bg-card p-6'
-              >
-                <span className='label-mono num text-primary'>{item.step}</span>
-                <h3 className='mt-3 text-base font-semibold'>{item.title}</h3>
-                <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
-                  {item.description}
+                {sampleFeed.map((item) => (
+                  <div
+                    key={item.tx}
+                    className='flex items-center justify-between rounded-xl border border-border bg-card p-3'
+                  >
+                    <div>
+                      <p className='text-xs font-semibold'>
+                        {item.app} · {item.amount}
+                      </p>
+                      <p className='font-mono text-[10px] text-muted-foreground'>
+                        {item.tx}
+                      </p>
+                    </div>
+                    <span
+                      className={
+                        item.status === 'Sent'
+                          ? 'rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
+                          : 'rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground'
+                      }
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                ))}
+                <p className='pt-1 text-center font-mono text-[10px] text-muted-foreground'>
+                  Zero SMS · Notification Listener only
                 </p>
               </div>
-            ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Features */}
+      {/* STATS STRIP */}
       <section className='border-b border-border bg-shell/40'>
-        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8'>
-          <p className='label-mono'>Security & reliability</p>
-          <h2 className='mt-1 text-2xl font-semibold tracking-tight sm:text-3xl'>
-            Built for merchant checkout verification
-          </h2>
-          <div className='mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
-            {features.map((feature) => {
-              const Icon = feature.icon
+        <div className='mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-border md:grid-cols-4 md:divide-y-0'>
+          {stats.map((s) => (
+            <div key={s.label} className='px-6 py-7'>
+              <p className='label-mono'>{s.label}</p>
+              <p className='mt-2 text-2xl font-semibold tracking-tight num sm:text-3xl'>
+                {s.value}
+              </p>
+              <p className='mt-1 text-xs text-muted-foreground'>{s.sub}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* FEATURES */}
+      <section id='features' className='border-b border-border'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto max-w-2xl text-center'>
+            <p className='label-mono'>Features</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              Everything you need to verify payments
+            </h2>
+            <p className='mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base'>
+              Forward incoming wallet and bank alerts from your Android phone,
+              verify them with a read-only API, and receive optional signed
+              webhooks.
+            </p>
+          </div>
+
+          <div className='mt-10 grid gap-5 md:grid-cols-2'>
+            <div className='rounded-2xl border border-border bg-card p-7'>
+              <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                <Code2 className='h-5 w-5' />
+              </div>
+              <h3 className='mt-5 text-lg font-semibold'>Read-only Verify API</h3>
+              <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
+                Verify payments using a dedicated <code className='font-mono text-xs'>sk_live_*</code>{' '}
+                key from your store backend. Matches exact TxID + amount or
+                falls back to amount + sender + time window.
+              </p>
+              <Link
+                href={Routes.quickstart}
+                className='mt-4 inline-flex items-center text-sm font-medium text-primary hover:underline'
+              >
+                Read the docs →
+              </Link>
+            </div>
+
+            <div className='rounded-2xl border border-border bg-card p-7'>
+              <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                <Bell className='h-5 w-5' />
+              </div>
+              <h3 className='mt-5 text-lg font-semibold'>
+                Real-time notification forwarding
+              </h3>
+              <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
+                Captures incoming Easypaisa, JazzCash, SadaPay, NayaPay, and
+                bank notifications directly via Android&apos;s Notification
+                Listener with zero SMS permissions.
+              </p>
+              <Link
+                href={Routes.downloadAndroidApp}
+                className='mt-4 inline-flex items-center text-sm font-medium text-primary hover:underline'
+              >
+                Get Android app →
+              </Link>
+            </div>
+          </div>
+
+          <div className='mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
+            {smallFeatures.map((f) => {
+              const Icon = f.icon
               return (
                 <div
-                  key={feature.title}
-                  className='rounded-xl border border-border bg-card p-5'
+                  key={f.title}
+                  className='rounded-2xl border border-border bg-card p-6'
                 >
                   <div className='flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
                     <Icon className='h-4 w-4' />
                   </div>
-                  <h3 className='mt-4 text-sm font-semibold'>{feature.title}</h3>
+                  <h3 className='mt-4 text-sm font-semibold'>{f.title}</h3>
                   <p className='mt-1.5 text-sm leading-relaxed text-muted-foreground'>
-                    {feature.description}
+                    {f.description}
                   </p>
                 </div>
               )
@@ -285,79 +377,234 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id='pricing' className='border-b border-border'>
-        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8'>
-          <div className='max-w-xl'>
-            <p className='label-mono'>Pricing</p>
-            <h2 className='mt-1 text-2xl font-semibold tracking-tight sm:text-3xl'>
-              Simple plans activated directly on your account
+      {/* HOW IT WORKS */}
+      <section id='how-it-works' className='border-b border-border bg-shell/40'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto max-w-2xl text-center'>
+            <p className='label-mono'>How it works</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              Live in under 5 minutes
             </h2>
-            <p className='mt-2 text-sm text-muted-foreground'>
-              No license keys required. Purchase a plan and it activates
-              instantly on your account.
+            <p className='mt-3 text-sm text-muted-foreground sm:text-base'>
+              Install the app, pair your phone, and verify your first payment —
+              no merchant contracts, no waiting.
             </p>
           </div>
-          <div className='mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4'>
-            {plans.map((plan) => (
+
+          <div className='mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4'>
+            {steps.map((s) => (
               <div
-                key={plan.name}
-                className={`flex flex-col rounded-xl border p-6 ${
-                  plan.highlight
-                    ? 'border-primary bg-card'
-                    : 'border-border bg-card'
-                }`}
+                key={s.step}
+                className='flex flex-col rounded-2xl border border-border bg-card p-6'
               >
-                <div className='flex items-baseline justify-between gap-2'>
-                  <h3 className='text-lg font-semibold'>{plan.name}</h3>
-                  <span className='label-mono'>{plan.period}</span>
+                <div className='flex items-center justify-between'>
+                  <span className='label-mono num text-primary'>{s.step}</span>
+                  <span className='font-mono text-[11px] text-muted-foreground'>
+                    {s.time}
+                  </span>
                 </div>
-                <p className='mt-2 text-3xl font-semibold tracking-tight num'>
-                  {plan.price}
+                <h3 className='mt-4 text-base font-semibold'>{s.title}</h3>
+                <p className='mt-2 flex-1 text-sm leading-relaxed text-muted-foreground'>
+                  {s.description}
                 </p>
-                <p className='mt-1 text-sm text-muted-foreground'>
-                  {plan.description}
-                </p>
-                <ul className='mt-6 flex-1 space-y-2.5 text-sm'>
-                  {plan.items.map((item) => (
-                    <li key={item} className='flex items-start gap-2.5'>
-                      <Check className='mt-0.5 h-4 w-4 shrink-0 text-primary' />
-                      <span className='text-muted-foreground'>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  asChild
-                  className='mt-6 w-full'
-                  variant={plan.highlight ? 'default' : 'outline'}
+                <Link
+                  href={s.href}
+                  className='mt-4 text-xs font-medium text-primary hover:underline'
                 >
-                  <Link href={plan.href}>{plan.cta}</Link>
-                </Button>
+                  {s.cta}
+                </Link>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Bottom CTA */}
-      <section>
-        <div className='mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-14 sm:flex-row sm:items-center sm:px-6 lg:px-8'>
-          <div>
-            <h2 className='text-xl font-semibold tracking-tight sm:text-2xl'>
-              Ready to automate payment verification?
+      {/* DOWNLOAD */}
+      <section id='download' className='border-b border-border'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <DownloadSection />
+        </div>
+      </section>
+
+      {/* USE CASES */}
+      <section className='border-b border-border'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto max-w-2xl text-center'>
+            <p className='label-mono'>Use cases</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              From online stores to instant digital goods
             </h2>
-            <p className='mt-1 text-sm text-muted-foreground'>
-              Sign up, link your Android device, and verify your first
-              transaction in minutes.
+            <p className='mt-3 text-sm text-muted-foreground sm:text-base'>
+              One simple API works everywhere your customers pay you.
             </p>
           </div>
-          <div className='flex flex-wrap gap-3'>
-            <Button asChild>
-              <Link href={Routes.register}>Get started free</Link>
+
+          <div className='mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
+            {useCases.map((u) => {
+              const Icon = u.icon
+              return (
+                <div
+                  key={u.title}
+                  className='rounded-2xl border border-border bg-card p-6'
+                >
+                  <div className='flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                    <Icon className='h-4 w-4' />
+                  </div>
+                  <h3 className='mt-4 text-sm font-semibold'>{u.title}</h3>
+                  <p className='mt-1.5 text-sm leading-relaxed text-muted-foreground'>
+                    {u.description}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* DEVELOPER CODE BLOCK */}
+      <section className='border-b border-border bg-shell/40'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto mb-10 max-w-2xl text-center'>
+            <p className='label-mono'>Developer friendly</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              A payment API you integrate in minutes
+            </h2>
+            <p className='mt-3 text-sm text-muted-foreground sm:text-base'>
+              Just a few lines of code to verify incoming transfers from any
+              stack.
+            </p>
+          </div>
+
+          <CodeShowcase />
+
+          <p className='mt-6 text-center text-xs text-muted-foreground'>
+            Full API documentation available in{' '}
+            <Link
+              href={Routes.quickstart}
+              className='font-medium text-primary underline underline-offset-4'
+            >
+              Quick start docs
+            </Link>
+            .
+          </p>
+        </div>
+      </section>
+
+      {/* COMPARISON TABLE */}
+      <section className='border-b border-border'>
+        <div className='mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto mb-10 max-w-2xl text-center'>
+            <p className='label-mono'>Why DuckPay</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              Same payments, different bill
+            </h2>
+            <p className='mt-3 text-sm text-muted-foreground sm:text-base'>
+              Keep 100% of every customer payment using the wallets and bank
+              accounts you already own.
+            </p>
+          </div>
+
+          <div className='overflow-x-auto rounded-2xl border border-border bg-card'>
+            <table className='w-full text-left text-sm'>
+              <thead>
+                <tr className='border-b border-border bg-shell/60'>
+                  <th className='px-5 py-3.5 text-xs font-medium uppercase tracking-wider text-muted-foreground'>
+                    Feature
+                  </th>
+                  <th className='px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-primary'>
+                    DuckPay
+                  </th>
+                  <th className='px-5 py-3.5 text-xs font-medium uppercase tracking-wider text-muted-foreground'>
+                    Traditional Gateways
+                  </th>
+                </tr>
+              </thead>
+              <tbody className='divide-y divide-border'>
+                {comparison.map((row) => (
+                  <tr key={row.label}>
+                    <td className='px-5 py-4 font-medium'>{row.label}</td>
+                    <td className='px-5 py-4 text-foreground'>{row.duckpay}</td>
+                    <td className='px-5 py-4 text-muted-foreground'>
+                      {row.other}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* PRICING */}
+      <section id='pricing' className='border-b border-border bg-shell/40'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto max-w-2xl text-center'>
+            <p className='label-mono'>Pricing</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              Simple, transparent pricing
+            </h2>
+            <p className='mt-3 text-sm text-muted-foreground sm:text-base'>
+              Flat plans activated directly on your account. Zero license keys,
+              zero per-transaction fees.
+            </p>
+          </div>
+
+          <PricingSection />
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id='faq' className='border-b border-border'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+          <div className='mx-auto mb-10 max-w-2xl text-center'>
+            <p className='label-mono'>FAQ</p>
+            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+              Frequently asked questions
+            </h2>
+          </div>
+
+          <FaqSection />
+        </div>
+      </section>
+
+      {/* FULL-WIDTH ORANGE CTA BANNER */}
+      <section className='px-4 py-14 sm:px-6 sm:py-16 lg:px-8'>
+        <div className='mx-auto max-w-6xl rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground sm:px-12'>
+          <h2 className='mx-auto max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl'>
+            Your phone is already a payment gateway. Switch it on.
+          </h2>
+          <p className='mx-auto mt-3 max-w-xl text-sm opacity-90 sm:text-base'>
+            Set up in minutes and verify your first payment for free. No credit
+            card, no per-transaction fees, no merchant contracts.
+          </p>
+          <div className='mt-7 flex flex-wrap items-center justify-center gap-3'>
+            <Button
+              asChild
+              size='lg'
+              variant='secondary'
+              className='bg-white text-black hover:bg-white/90'
+            >
+              <Link href={Routes.register}>
+                Start free
+                <ArrowRight className='ml-2 h-4 w-4' />
+              </Link>
             </Button>
-            <Button asChild variant='outline'>
-              <Link href={Routes.quickstart}>View API docs</Link>
+            <Button
+              asChild
+              size='lg'
+              variant='outline'
+              className='border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white'
+            >
+              <Link href={Routes.downloadAndroidApp}>
+                <Download className='mr-2 h-4 w-4' />
+                Download app
+              </Link>
             </Button>
+          </div>
+          <div className='mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs opacity-85'>
+            <span>✓ Free plan forever</span>
+            <span>✓ No SMS permissions</span>
+            <span>✓ Instant setup</span>
           </div>
         </div>
       </section>

@@ -1,16 +1,15 @@
 import {
-  Activity,
+  BarChart3,
   BookOpen,
   Code2,
   CreditCard,
   Download,
+  KeyRound,
   LayoutDashboard,
   LifeBuoy,
-  ListChecks,
   Shield,
   UserCircle,
   Wallet,
-  Webhook,
   type LucideIcon,
 } from 'lucide-react'
 import { Routes } from '@/config/routes'
@@ -18,7 +17,7 @@ import { Routes } from '@/config/routes'
 export type SearchGroup =
   | 'Overview'
   | 'Payments'
-  | 'API'
+  | 'API Keys'
   | 'Account'
   | 'Resources'
 
@@ -38,8 +37,8 @@ export const searchEntries: SearchEntry[] = [
     label: 'Dashboard',
     group: 'Overview',
     icon: LayoutDashboard,
-    description: 'Setup checklist, plan quota and devices',
-    keywords: ['home', 'overview', 'stats', 'usage', 'quota', 'devices', 'setup', 'start'],
+    description: 'Overview, setup checklist, and devices',
+    keywords: ['home', 'overview', 'stats', 'devices', 'setup', 'start'],
   },
   {
     href: '/dashboard/payments',
@@ -59,42 +58,42 @@ export const searchEntries: SearchEntry[] = [
   },
   {
     href: '/dashboard/api-key',
-    label: 'API & Webhooks',
-    group: 'API',
-    icon: Webhook,
-    description: 'Store API key and HMAC-signed payment.captured webhooks',
-    keywords: ['api', 'api key', 'store key', 'sk_live', 'webhook', 'endpoint', 'callback', 'events', 'hmac', 'signature', 'url'],
+    label: 'API Keys & Webhooks',
+    group: 'API Keys',
+    icon: KeyRound,
+    description: 'Store API keys (sk_live_*) and payment.captured webhooks',
+    keywords: ['api', 'api key', 'store key', 'sk_live', 'webhook', 'endpoint', 'callback', 'events', 'hmac', 'signature'],
   },
   {
-    href: '/dashboard/account/billing',
-    label: 'Plan, licenses & API keys',
+    href: '/dashboard/usage',
+    label: 'Usage & Devices',
+    group: 'Account',
+    icon: BarChart3,
+    description: 'Monthly transactions, device limit, and registered devices',
+    keywords: ['usage', 'quota', 'devices', 'limit', 'plan'],
+  },
+  {
+    href: '/dashboard/checkout',
+    label: 'Plans & Checkout',
     group: 'Account',
     icon: CreditCard,
-    description: 'Free/Pro plan, DP-LIVE-* license, Store & Device keys',
-    keywords: ['billing', 'plan', 'license', 'pro', 'free', 'api key', 'device key', 'quota', 'upgrade'],
+    description: 'Upgrade to Starter, Pro, or Enterprise',
+    keywords: ['checkout', 'upgrade', 'pricing', 'plans', 'starter', 'pro', 'enterprise', 'billing'],
   },
   {
-    href: '/dashboard/account/profile',
-    label: 'Profile',
+    href: '/dashboard/account',
+    label: 'Account',
     group: 'Account',
     icon: UserCircle,
-    description: 'Your name, email and avatar',
-    keywords: ['profile', 'name', 'email', 'avatar'],
+    description: 'Profile and password settings',
+    keywords: ['account', 'profile', 'name', 'email', 'password', 'security'],
   },
   {
-    href: '/dashboard/account/security',
-    label: 'Security',
-    group: 'Account',
-    icon: Shield,
-    description: 'Password and account deletion',
-    keywords: ['password', 'security', 'delete account'],
-  },
-  {
-    href: '/dashboard/account/support',
+    href: '/dashboard/support',
     label: 'Support',
     group: 'Account',
     icon: LifeBuoy,
-    description: 'Get help from the team',
+    description: 'Get help from the DuckPay team',
     keywords: ['support', 'contact', 'help', 'ticket'],
   },
   {
@@ -102,15 +101,14 @@ export const searchEntries: SearchEntry[] = [
     label: 'Admin Hub',
     group: 'Account',
     icon: Shield,
-    description: 'Telemetry, licenses, delegated admins and parser rules',
-    keywords: ['admin', 'licenses', 'mint', 'parser', 'rules', 'telemetry'],
+    description: 'Orders, users, plans, payment methods, app updates, and parser rules',
+    keywords: ['admin', 'orders', 'users', 'plans', 'payments', 'updates', 'parser', 'rules'],
   },
   {
     href: Routes.downloadAndroidApp,
     label: 'Download Android app',
     group: 'Resources',
     icon: Download,
-    external: true,
     keywords: ['apk', 'install', 'download', 'android', 'phone', 'device'],
   },
   {
@@ -118,23 +116,14 @@ export const searchEntries: SearchEntry[] = [
     label: 'Quick start',
     group: 'Resources',
     icon: BookOpen,
-    external: true,
     keywords: ['getting started', 'setup', 'tutorial', 'guide'],
-  },
-  {
-    href: Routes.statusPage,
-    label: 'System status',
-    group: 'Resources',
-    icon: Activity,
-    external: true,
-    keywords: ['status', 'uptime', 'health'],
   },
 ]
 
 export const searchGroupOrder: SearchGroup[] = [
   'Overview',
   'Payments',
-  'API',
+  'API Keys',
   'Account',
   'Resources',
 ]

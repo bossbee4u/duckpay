@@ -8,7 +8,6 @@ import {
   Lock,
   RefreshCw,
   Search,
-  Send,
   Wallet,
 } from 'lucide-react'
 import PageHeader from '@/components/shared/page-header'
@@ -39,10 +38,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { useToast } from '@/hooks/use-toast'
 import {
   usePaymentTransactions,
-  useSendTestPaymentWebhook,
   type PaymentStatus,
   type PaymentTransaction,
 } from '@/lib/api/duckpay'
@@ -71,7 +68,6 @@ const PROVIDERS = [
 ]
 
 export default function PaymentsPage() {
-  const { toast } = useToast()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<PaymentStatus | ''>('')
   const [provider, setProvider] = useState('')
@@ -85,33 +81,11 @@ export default function PaymentsPage() {
     page,
     limit: 20,
   })
-  const testWebhook = useSendTestPaymentWebhook()
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
   const quotaLockedCount = data?.quotaLockedCount ?? 0
   const totalPages = Math.max(1, Math.ceil(total / 20))
-
-  const handleTestWebhook = () => {
-    testWebhook.mutate(undefined, {
-      onSuccess: (res) => {
-        toast({
-          title: 'Test webhook queued',
-          description:
-            res.enqueued > 0
-              ? `Dispatched payment.test to ${res.enqueued} endpoint(s).`
-              : 'No active webhook subscribed to payment.test yet.',
-        })
-      },
-      onError: (err) => {
-        toast({
-          title: 'Failed to send test webhook',
-          description: apiErrorMessage(err),
-          variant: 'destructive',
-        })
-      },
-    })
-  }
 
   return (
     <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
@@ -120,23 +94,12 @@ export default function PaymentsPage() {
         description='Captured wallet and bank payment notifications from devices.'
         icon={Wallet}
         actions={
-          <div className='flex flex-wrap items-center gap-2'>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={handleTestWebhook}
-              disabled={testWebhook.isPending}
-            >
-              <Send className='mr-2 h-4 w-4' />
-              Test Webhook
-            </Button>
-            <Button asChild size='sm'>
-              <Link href='/dashboard/payments/api-guide'>
-                <Code2 className='mr-2 h-4 w-4' />
-                API Guide
-              </Link>
-            </Button>
-          </div>
+          <Button asChild size='sm'>
+            <Link href='/dashboard/payments/api-guide'>
+              <Code2 className='mr-2 h-4 w-4' />
+              API Guide
+            </Link>
+          </Button>
         }
       />
 

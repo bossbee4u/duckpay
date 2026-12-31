@@ -56,7 +56,12 @@ const nextConfig = {
     return [
       {
         source: '/android',
-        destination: '/download',
+        destination: '/#download',
+        permanent: false,
+      },
+      {
+        source: '/download',
+        destination: '/#download',
         permanent: false,
       },
       {

@@ -13,7 +13,7 @@ export const Routes = {
   dashboard: '/dashboard',
   linkDevice: '/link-device',
 
-  downloadAndroidApp: '/download',
+  downloadAndroidApp: '/#download',
   privacyPolicy: '/privacy-policy',
   refundPolicy: '/refund-policy',
   termsOfService: '/terms-of-service',
