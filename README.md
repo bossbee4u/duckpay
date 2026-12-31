@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://duckpay-ten.vercel.app">
+  <a href="https://duckpay.store">
     <img src="web/public/images/logo.png" alt="DuckPay logo" width="88" height="88">
   </a>
 </p>
@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="https://duckpay-ten.vercel.app"><b>Website</b></a> ·
-  <a href="https://duckpay-ten.vercel.app/docs/quickstart"><b>Quickstart Docs</b></a> ·
-  <a href="https://duckpay-ten.vercel.app/#download"><b>Download Android App</b></a> ·
+  <a href="https://duckpay.store"><b>Website</b></a> ·
+  <a href="https://duckpay.store/docs/quickstart"><b>Quickstart Docs</b></a> ·
+  <a href="https://duckpay.store/#download"><b>Download Android App</b></a> ·
   <a href="https://github.com/bossbee4u/duckpay/releases/latest"><b>Latest Release</b></a> ·
   <a href="https://duckpay-t6ue.onrender.com/api/v1/health"><b>API Health</b></a>
 </p>
@@ -71,7 +71,7 @@ Plans are activated directly on your account (no license keys).
 
 ## Quick Start
 
-1. **Create an account** at [duckpay-ten.vercel.app](https://duckpay-ten.vercel.app).
+1. **Create an account** at [duckpay.store](https://duckpay.store).
 2. **Download & install** the Android app: [duckpay-v1.0.0.apk](https://github.com/bossbee4u/duckpay/releases/download/v1.0.0/duckpay-v1.0.0.apk) (Android 8.0+).
 3. **Grant permissions** when prompted (Notification Access + battery optimization exemption).
 4. **Link your device:** open the app, tap **Get code** or **Scan QR**, and approve it in your dashboard.

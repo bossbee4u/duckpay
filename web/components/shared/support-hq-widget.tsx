@@ -16,7 +16,7 @@ export function openSupportChat() {
   // @ts-ignore
   const widget = window.SupportHQWidget
   if (widget) widget.open()
-  else window.location.href = 'mailto:support@duckpay.com'
+  else window.location.href = 'mailto:support@duckpay.store'
 }
 
 export default function SupportHQWidget() {
