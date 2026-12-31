@@ -399,7 +399,7 @@ export default function DeviceList() {
                 </p>
               </div>
               <Button variant='outline' size='sm' asChild className='shrink-0'>
-                <Link href={Routes.pricing}>Upgrade plan</Link>
+                <Link href='/dashboard/checkout'>Upgrade plan</Link>
               </Button>
             </div>
           )}

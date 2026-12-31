@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common'
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger'
 import { AuthGuard } from '../auth/guards/auth.guard'
+import { SystemSettingsService } from '../admin/system-settings.service'
 import { DeviceIngestGuard } from '../licensing/guards/device-ingest.guard'
 import { MerchantApiKeyGuard } from '../licensing/guards/merchant-api-key.guard'
 import { PaymentTransactionStatus } from './parser-engine'
@@ -29,7 +30,10 @@ import {
 @ApiTags('payments')
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly settingsService: SystemSettingsService,
+  ) {}
 
   // --- Collector device endpoints (dp_dev_* Device Key OR dashboard JWT) ---
 
@@ -86,19 +90,9 @@ export class PaymentsController {
   }
 
   @Get('app-version')
-  getAppVersion() {
-    const versionCode = Number.parseInt(
-      process.env.LATEST_APP_VERSION_CODE ?? '1',
-      10,
-    )
-    return {
-      versionCode: Number.isFinite(versionCode) ? versionCode : 1,
-      versionName: process.env.LATEST_APP_VERSION_NAME?.trim() || '1.0.0',
-      apkUrl: process.env.LATEST_APP_APK_URL?.trim() || '',
-      releaseNotes:
-        process.env.LATEST_APP_RELEASE_NOTES?.trim() ||
-        'Improved reliability and bug fixes.',
-    }
+  async getAppVersion() {
+    const { appUpdate } = await this.settingsService.getSettings()
+    return appUpdate
   }
 
   @ApiBearerAuth()

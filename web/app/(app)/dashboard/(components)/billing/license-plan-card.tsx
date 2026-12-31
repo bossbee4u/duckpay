@@ -1,7 +1,9 @@
 'use client'
 
-import { Sparkles } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -18,14 +20,20 @@ export default function LicensePlanCard() {
   return (
     <Card>
       <CardHeader>
-        <div className='flex items-center justify-between'>
+        <div className='flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2'>
             <Sparkles className='h-5 w-5 text-primary' />
             <CardTitle>Current Plan</CardTitle>
+            <Badge variant={plan?.isPaid ? 'default' : 'secondary'}>
+              {isLoading ? 'Loading…' : plan?.tier ?? 'FREE'}
+            </Badge>
           </div>
-          <Badge variant={plan?.isPaid ? 'default' : 'secondary'}>
-            {isLoading ? 'Loading…' : plan?.tier ?? 'FREE'}
-          </Badge>
+          <Button asChild size='sm'>
+            <Link href='/dashboard/checkout'>
+              {plan?.isPaid ? 'Change plan' : 'Upgrade plan'}
+              <ArrowRight className='ml-1.5 h-3.5 w-3.5' />
+            </Link>
+          </Button>
         </div>
         <CardDescription>
           Plans are activated directly on your account. Free includes 1 device,

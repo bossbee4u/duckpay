@@ -122,7 +122,7 @@ const plans = [
       'Basic support',
     ],
     cta: 'Get Starter',
-    href: Routes.register,
+    href: '/dashboard/checkout?plan=STARTER',
   },
   {
     name: 'Pro',
@@ -138,7 +138,7 @@ const plans = [
       'Priority support',
     ],
     cta: 'Get Pro',
-    href: Routes.register,
+    href: '/dashboard/checkout?plan=PRO',
   },
   {
     name: 'Enterprise',
@@ -154,7 +154,7 @@ const plans = [
       'Priority support',
     ],
     cta: 'Get Enterprise',
-    href: Routes.register,
+    href: '/dashboard/checkout?plan=ENTERPRISE',
   },
 ]
 

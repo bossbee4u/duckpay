@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   '/dashboard/payments/api-guide': 'API Guide',
   '/dashboard/api-key': 'API Keys',
   '/dashboard/usage': 'Usage',
+  '/dashboard/checkout': 'Checkout',
   '/dashboard/support': 'Support',
   '/dashboard/admin': 'Admin Hub',
   '/dashboard/account': 'Account',

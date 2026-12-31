@@ -34,6 +34,10 @@ import {
   License,
   LicenseSchema,
 } from '../licensing/schemas/license.schema'
+import {
+  PlanOrder,
+  PlanOrderSchema,
+} from './schemas/plan-order.schema'
 
 @Module({
   imports: [
@@ -58,6 +62,7 @@ import {
       { name: SentEmail.name, schema: SentEmailSchema },
       { name: BillingSetting.name, schema: BillingSettingSchema },
       { name: License.name, schema: LicenseSchema },
+      { name: PlanOrder.name, schema: PlanOrderSchema },
     ]),
     forwardRef(() => AuthModule),
     forwardRef(() => UsersModule),

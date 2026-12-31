@@ -25,6 +25,7 @@ import {
   UnbindLicenseDeviceDto,
 } from './admin.dto'
 import { AdminService } from './admin.service'
+import { SystemSettingsService } from './system-settings.service'
 
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -35,6 +36,7 @@ export class AdminController {
     private readonly adminService: AdminService,
     private readonly licensingService: LicensingService,
     private readonly paymentsService: PaymentsService,
+    private readonly settingsService: SystemSettingsService,
   ) {}
 
   @Get('telemetry')
@@ -122,6 +124,56 @@ export class AdminController {
     },
   ) {
     return this.adminService.assignUserPlan(req.user._id, body)
+  }
+
+  // --- Direct Plan Upgrade Orders ---
+
+  @Get('orders')
+  listOrders(@Query('status') status?: any) {
+    return this.adminService.listOrders(status || undefined)
+  }
+
+  @Post('orders/:id/approve')
+  approveOrder(@Req() req: any, @Param('id') id: string) {
+    return this.adminService.approveOrder(id, req.user._id)
+  }
+
+  @Post('orders/:id/reject')
+  rejectOrder(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { reason?: string },
+  ) {
+    return this.adminService.rejectOrder(id, req.user._id, body?.reason)
+  }
+
+  // --- Users Directory ---
+
+  @Get('users')
+  listUsers(@Query('search') search?: string) {
+    return this.adminService.listUsers(search)
+  }
+
+  // --- Live System Settings (Plans, Payment Methods, App Updates) ---
+
+  @Get('settings')
+  getSettings() {
+    return this.settingsService.getSettings()
+  }
+
+  @Post('settings/plans')
+  updatePlans(@Body() body: { plans: any[] }) {
+    return this.settingsService.updatePlans(body.plans ?? [])
+  }
+
+  @Post('settings/payment-methods')
+  updatePaymentMethods(@Body() body: { paymentMethods: any[] }) {
+    return this.settingsService.updatePaymentMethods(body.paymentMethods ?? [])
+  }
+
+  @Post('settings/app-update')
+  updateAppUpdate(@Body() body: any) {
+    return this.settingsService.updateAppUpdate(body)
   }
 
   // --- Parser Rules ---

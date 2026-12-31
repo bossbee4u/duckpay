@@ -1,7 +1,22 @@
-import { Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model, Types } from 'mongoose'
 import { Plan, PlanDocument } from './schemas/plan.schema'
+import {
+  PlanBillingCycle,
+  PlanOrder,
+  PlanOrderDocument,
+  PlanOrderStatus,
+} from './schemas/plan-order.schema'
+import {
+  PLAN_CATALOG,
+  getPaymentInstructions,
+} from './plan-catalog'
 import {
   Subscription,
   SubscriptionDocument,
@@ -49,6 +64,8 @@ export class BillingService {
     private readonly billingNotifications: BillingNotificationsService,
     @InjectModel(License.name)
     private readonly licenseModel?: Model<LicenseDocument>,
+    @InjectModel(PlanOrder.name)
+    private readonly planOrderModel?: Model<PlanOrderDocument>,
   ) {}
 
   private async resolveActiveTier(uid: Types.ObjectId | null): Promise<LicenseTier> {
@@ -176,5 +193,124 @@ export class BillingService {
     _value: number,
   ): Promise<{ overLimit: boolean }> {
     return { overLimit: false }
+  }
+
+  getCatalog() {
+    return {
+      plans: PLAN_CATALOG,
+      payment: getPaymentInstructions(),
+    }
+  }
+
+  async createOrder(
+    user: { _id: Types.ObjectId | string; email?: string },
+    input: {
+      targetTier: LicenseTier
+      billingCycle?: PlanBillingCycle
+      paymentMethod: string
+      transactionId: string
+      senderName: string
+      note?: string
+    },
+  ) {
+    if (!this.planOrderModel) {
+      throw new BadRequestException({ error: 'Orders store unavailable' })
+    }
+    const tier = input.targetTier
+    if (![LicenseTier.STARTER, LicenseTier.PRO, LicenseTier.ENTERPRISE].includes(tier)) {
+      throw new BadRequestException({ error: 'Select a valid paid plan (STARTER, PRO, or ENTERPRISE)' })
+    }
+    const billingCycle =
+      input.billingCycle === PlanBillingCycle.YEARLY
+        ? PlanBillingCycle.YEARLY
+        : PlanBillingCycle.MONTHLY
+    const paymentMethod = input.paymentMethod?.trim().toLowerCase()
+    if (!['easypaisa', 'jazzcash', 'sadapay', 'nayapay', 'bank'].includes(paymentMethod)) {
+      throw new BadRequestException({ error: 'Invalid payment method' })
+    }
+    const transactionId = input.transactionId?.trim().toUpperCase()
+    if (!transactionId || transactionId.length < 4) {
+      throw new BadRequestException({ error: 'Enter a valid transaction ID' })
+    }
+    const senderName = input.senderName?.trim()
+    if (!senderName || senderName.length < 2) {
+      throw new BadRequestException({ error: 'Enter the sender account name' })
+    }
+
+    const dup = await this.planOrderModel.findOne({
+      transactionId,
+      status: { $in: [PlanOrderStatus.PENDING, PlanOrderStatus.APPROVED] },
+    })
+    if (dup) {
+      throw new ConflictException({
+        error: 'This transaction ID has already been submitted.',
+        code: 'DUPLICATE_TX_ID',
+      })
+    }
+
+    const catalogItem = PLAN_CATALOG.find((p) => p.tier === tier)!
+    const amountPkr =
+      billingCycle === PlanBillingCycle.YEARLY
+        ? catalogItem.yearlyPricePkr
+        : catalogItem.monthlyPricePkr
+
+    const order = await this.planOrderModel.create({
+      user: new Types.ObjectId(user._id),
+      userEmail: (user.email ?? '').trim().toLowerCase(),
+      targetTier: tier,
+      billingCycle,
+      amountPkr,
+      paymentMethod,
+      transactionId,
+      senderName,
+      note: input.note?.trim() || null,
+      status: PlanOrderStatus.PENDING,
+    })
+
+    return order
+  }
+
+  async listUserOrders(userId: Types.ObjectId | string) {
+    if (!this.planOrderModel) return []
+    return this.planOrderModel
+      .find({ user: new Types.ObjectId(userId) })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean()
+  }
+
+  async listAllOrders(status?: PlanOrderStatus) {
+    if (!this.planOrderModel) return []
+    const filter = status ? { status } : {}
+    return this.planOrderModel
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean()
+  }
+
+  async markOrderReviewed(
+    orderId: string,
+    adminId: Types.ObjectId | string,
+    status: PlanOrderStatus.APPROVED | PlanOrderStatus.REJECTED,
+    rejectionReason?: string,
+  ) {
+    if (!this.planOrderModel || !Types.ObjectId.isValid(orderId)) {
+      throw new NotFoundException({ error: 'Order not found' })
+    }
+    const order = await this.planOrderModel.findById(orderId)
+    if (!order) {
+      throw new NotFoundException({ error: 'Order not found' })
+    }
+    if (order.status !== PlanOrderStatus.PENDING) {
+      throw new ConflictException({ error: `Order is already ${order.status}` })
+    }
+    order.status = status
+    order.reviewedBy = new Types.ObjectId(adminId)
+    order.reviewedAt = new Date()
+    order.rejectionReason =
+      status === PlanOrderStatus.REJECTED ? rejectionReason?.trim() || 'Payment could not be verified' : null
+    await order.save()
+    return order
   }
 }
