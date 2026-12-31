@@ -80,8 +80,11 @@ object DuckPayPairingClient {
                         error(msg)
                     }
                     val data = JSONObject(raw).getJSONObject("data")
-                    val code = data.getString("code")
-                    val formatted = data.optString("displayCode").ifBlank {
+                    val rawDisplay = data.optString("displayCode").trim()
+                    val rawCode = data.optString("code").trim()
+                    val code = rawCode.ifBlank { rawDisplay.replace("-", "") }
+                    if (code.isBlank()) error("Server did not return a pairing code")
+                    val formatted = rawDisplay.ifBlank {
                         if (code.length == 6) "${code.substring(0, 3)}-${code.substring(3)}" else code
                     }
                     PairingStartResult(
