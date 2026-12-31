@@ -1,6 +1,9 @@
 package com.vernu.sms.duckpay
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,7 +17,8 @@ data class AlertLogEntry(
 )
 
 /**
- * Lightweight local activity log storing the 100 most recent captured payments.
+ * Local activity log storing the 100 most recent captured incoming payments.
+ * Emits live change ticks via [changes] so the Home screen updates immediately.
  */
 class DuckPayActivityLogStore(context: Context) {
 
@@ -22,15 +26,36 @@ class DuckPayActivityLogStore(context: Context) {
 
     @Synchronized
     fun append(entry: AlertLogEntry) {
-        val current = getRecent(MAX_ENTRIES - 1)
+        val current = getRecent(MAX_ENTRIES).filterNot { it.txDocId == entry.txDocId }
         val arr = JSONArray()
         arr.put(entry.toJson())
-        current.forEach { arr.put(it.toJson()) }
+        current.take(MAX_ENTRIES - 1).forEach { arr.put(it.toJson()) }
         prefs.edit().putString(KEY_LOGS, arr.toString()).apply()
+        _changes.value += 1
     }
 
     @Synchronized
-    fun getRecent(limit: Int = 15): List<AlertLogEntry> {
+    fun updateBadge(txDocId: String, badge: String) {
+        val current = getRecent(MAX_ENTRIES)
+        var changed = false
+        val updated = current.map { entry ->
+            if (entry.txDocId == txDocId && entry.badge != badge) {
+                changed = true
+                entry.copy(badge = badge)
+            } else {
+                entry
+            }
+        }
+        if (changed) {
+            val arr = JSONArray()
+            updated.forEach { arr.put(it.toJson()) }
+            prefs.edit().putString(KEY_LOGS, arr.toString()).apply()
+            _changes.value += 1
+        }
+    }
+
+    @Synchronized
+    fun getRecent(limit: Int = 50): List<AlertLogEntry> {
         val raw = prefs.getString(KEY_LOGS, null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
@@ -58,6 +83,7 @@ class DuckPayActivityLogStore(context: Context) {
     @Synchronized
     fun clear() {
         prefs.edit().remove(KEY_LOGS).apply()
+        _changes.value += 1
     }
 
     private fun AlertLogEntry.toJson(): JSONObject = JSONObject().apply {
@@ -73,5 +99,8 @@ class DuckPayActivityLogStore(context: Context) {
         private const val PREFS_NAME = "duckpay_activity_logs"
         private const val KEY_LOGS = "logs_json"
         private const val MAX_ENTRIES = 100
+
+        private val _changes = MutableStateFlow(0)
+        val changes: StateFlow<Int> = _changes.asStateFlow()
     }
 }

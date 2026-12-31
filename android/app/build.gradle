@@ -59,7 +59,7 @@ android {
             dimension "environment"
             applicationId "com.duckpay.app.dev"
             versionNameSuffix "-dev"
-            buildConfigField "String", "API_BASE_URL", '"http://192.168.119.210:3001/api/v1/"'
+            buildConfigField "String", "API_BASE_URL", '"https://duckpay-t6ue.onrender.com/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"development"'
             resValue "string", "app_name", "DuckPay"
         }
@@ -67,7 +67,7 @@ android {
         prod {
             dimension "environment"
             applicationId "com.duckpay.app"
-            buildConfigField "String", "API_BASE_URL", '"https://api.duckpay.com/api/v1/"'
+            buildConfigField "String", "API_BASE_URL", '"https://duckpay-t6ue.onrender.com/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"production"'
             resValue "string", "app_name", "DuckPay"
         }

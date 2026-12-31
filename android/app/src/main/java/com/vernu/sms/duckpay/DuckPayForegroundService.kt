@@ -32,11 +32,12 @@ class DuckPayForegroundService : Service() {
         )
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("DuckPay Collector Active")
-            .setContentText("Monitoring selected wallet payment notifications")
+            .setContentTitle("DuckPay Active")
+            .setContentText("Forwarding selected app notifications")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(pi)
             .setOngoing(true)
+            .setNumber(0)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
@@ -60,10 +61,11 @@ class DuckPayForegroundService : Service() {
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "DuckPay 24/7 Collector",
+                    "DuckPay Background Service",
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
                     description = "Keeps payment notification forwarding active"
+                    setShowBadge(false)
                 }
                 nm.createNotificationChannel(channel)
             }
@@ -71,7 +73,7 @@ class DuckPayForegroundService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "duckpay_collector_keepalive"
+        private const val CHANNEL_ID = "duckpay_keepalive_v2"
         private const val NOTIFICATION_ID = 8801
 
         fun start(context: Context) {

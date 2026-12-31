@@ -23,6 +23,7 @@ import {
 import {
   PaymentTransactionStatus,
   buildTxDocId,
+  isIncomingPaymentNotification,
   parsePaymentNotification,
 } from './parser-engine'
 import {
@@ -219,6 +220,14 @@ export class PaymentsService implements OnModuleInit {
     dto: IngestPaymentDto,
   ) {
     assertPackageAllowed(dto.packageName)
+    if (!isIncomingPaymentNotification(dto.title ?? '', dto.text)) {
+      return {
+        transaction: null,
+        deduplicated: false,
+        ignored: true,
+        reason: 'NON_PAYMENT_OR_OUTGOING',
+      }
+    }
     const uid = new Types.ObjectId(userId)
     const rules = await this.getActiveRules()
     const postedAt = dto.postedAt ? new Date(dto.postedAt) : new Date()
@@ -247,15 +256,21 @@ export class PaymentsService implements OnModuleInit {
       }
     }
 
-    // Check monthly captured quota (Free: 50/mo; Pro+: unlimited).
-    // Over-quota notifications are still stored safely as QUOTA_LOCKED (hidden from API/webhooks).
+    // Check monthly captured quota (FREE: 40, STARTER: 160, PRO: 400, ENTERPRISE: 1000).
+    // Only parsed real payment transactions count toward quota — unparsed alerts never do.
     const plan = await this.licensingService.getEffectivePlan(uid)
     let isQuotaLocked = false
     if (plan.limits.monthlyCapturedPayments !== null) {
       const startOfMonth = getStartOfUtcMonth()
       const capturedThisMonth = await this.txModel.countDocuments({
         user: uid,
-        status: { $ne: PaymentTransactionStatus.QUOTA_LOCKED },
+        status: {
+          $in: [
+            PaymentTransactionStatus.PARSED,
+            PaymentTransactionStatus.CLOUD_PARSED,
+            PaymentTransactionStatus.CLAIMED,
+          ],
+        },
         createdAt: { $gte: startOfMonth },
       })
       if (capturedThisMonth >= plan.limits.monthlyCapturedPayments) {

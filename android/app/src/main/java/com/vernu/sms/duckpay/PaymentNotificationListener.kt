@@ -10,8 +10,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Least-privilege payment notification listener.
- * Anti-hijacking guard checks packageName BEFORE accessing any notification extras.
+ * Least-privilege incoming payment notification listener.
+ * 1) Anti-hijacking guard checks packageName BEFORE accessing extras.
+ * 2) Conservative filter drops OTP, promo, login, and outgoing alerts.
+ * 3) Persists immediately to DuckPayQueueStore before uploading (bulk-safe, zero drops).
  */
 class PaymentNotificationListener : NotificationListenerService() {
 
@@ -20,11 +22,21 @@ class PaymentNotificationListener : NotificationListenerService() {
     private lateinit var forwarder: DuckPayForwarderClient
     private lateinit var logStore: DuckPayActivityLogStore
 
+    @Volatile
+    private var activeRules: List<ParserRule> = ParserEngine.DEFAULT_RULES
+
     override fun onCreate() {
         super.onCreate()
         settings = DuckPaySettingsManager(applicationContext)
         forwarder = DuckPayForwarderClient(settings)
         logStore = DuckPayActivityLogStore(applicationContext)
+
+        scope.launch {
+            forwarder.fetchRemoteRules()?.let { remote ->
+                activeRules = ParserEngine.mergeRules(remote)
+            }
+            DuckPayQueueStore.flushQueue(applicationContext, settings, forwarder, logStore)
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -43,32 +55,48 @@ class PaymentNotificationListener : NotificationListenerService() {
         val text = (bigText ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()).orEmpty()
         if (title.isBlank() && text.isBlank()) return
 
+        // Skip OTP, promo, cashback, login, and outgoing notifications.
+        if (!ParserEngine.isIncomingPayment(title, text)) return
+
         val postedAt = sbn.postTime
         val parsed = ParserEngine.parse(
             packageName = pkg,
             title = title,
             text = text,
             postedAtMillis = postedAt,
+            rules = activeRules,
+        )
+
+        // Persist first (crash-safe, handles bulk bursts) and show immediately as Waiting.
+        DuckPayQueueStore.enqueue(
+            context = applicationContext,
+            item = PendingPaymentItem(
+                txDocId = parsed.txDocId,
+                packageName = pkg,
+                provider = parsed.provider,
+                title = title,
+                text = text,
+                amount = parsed.amount,
+                transactionId = parsed.transactionId,
+                senderName = parsed.senderName,
+                postedAtMillis = postedAt,
+                clientStatus = parsed.status.name,
+            ),
+        )
+
+        logStore.append(
+            AlertLogEntry(
+                txDocId = parsed.txDocId,
+                provider = parsed.provider,
+                amount = parsed.amount,
+                transactionId = parsed.transactionId,
+                badge = "Waiting",
+                postedAtMillis = postedAt,
+            )
         )
 
         scope.launch {
-            val outcome = forwarder.forward(
-                packageName = pkg,
-                title = title,
-                text = text,
-                postedAtMillis = postedAt,
-                parsed = parsed,
-            )
-            logStore.append(
-                AlertLogEntry(
-                    txDocId = parsed.txDocId,
-                    provider = parsed.provider,
-                    amount = parsed.amount,
-                    transactionId = parsed.transactionId,
-                    badge = outcome.badge,
-                    postedAtMillis = postedAt,
-                )
-            )
+            DuckPayQueueStore.flushQueue(applicationContext, settings, forwarder, logStore)
         }
     }
 

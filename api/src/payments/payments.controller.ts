@@ -85,6 +85,22 @@ export class PaymentsController {
     }
   }
 
+  @Get('app-version')
+  getAppVersion() {
+    const versionCode = Number.parseInt(
+      process.env.LATEST_APP_VERSION_CODE ?? '1',
+      10,
+    )
+    return {
+      versionCode: Number.isFinite(versionCode) ? versionCode : 1,
+      versionName: process.env.LATEST_APP_VERSION_NAME?.trim() || '1.0.0',
+      apkUrl: process.env.LATEST_APP_APK_URL?.trim() || '',
+      releaseNotes:
+        process.env.LATEST_APP_RELEASE_NOTES?.trim() ||
+        'Improved reliability and bug fixes.',
+    }
+  }
+
   @ApiBearerAuth()
   @UseGuards(AuthGuard)
   @Post('webhook/test')

@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useDevices } from '@/lib/api'
-import { Download, Sparkles, Smartphone } from 'lucide-react'
+import { Sparkles, Smartphone } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Routes } from '@/config/routes'
 import { formatDeviceName } from '@/lib/utils'
 import {
   DeviceVersionCandidate,
@@ -91,13 +89,12 @@ export default function UpdateAppModal() {
           <div className='mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary'>
             <Smartphone className='h-6 w-6' />
           </div>
-          <DialogTitle className='text-center text-2xl'>
-            You are using an older version of the textbee mobile app
+          <DialogTitle className='text-center text-xl font-semibold'>
+            DuckPay Android update available
           </DialogTitle>
-          <DialogDescription className='text-center text-sm sm:text-base'>
+          <DialogDescription className='text-center text-sm'>
             <span className='font-medium text-foreground'>{deviceSummary}</span>{' '}
-            is ready for an update. Install version {latestAppVersionLabel} to get
-            improved reliability, bug fixes, and more.
+            is ready to update to version {latestAppVersionLabel}.
           </DialogDescription>
         </DialogHeader>
 
@@ -105,22 +102,19 @@ export default function UpdateAppModal() {
           <div className='flex items-start gap-3'>
             <Sparkles className='mt-0.5 h-4 w-4 text-primary' />
             <div className='space-y-1 text-sm text-muted-foreground'>
-              <p className='font-medium text-foreground'>Update highlights</p>
-              <p>Improved reliability, bug fixes, and more.</p>
-            </div>
-          </div>
-          <div className='flex items-start gap-3'>
-            <Download className='mt-0.5 h-4 w-4 text-primary' />
-            <div className='space-y-1 text-sm text-muted-foreground'>
-              <p className='font-medium text-foreground'>Recommended action</p>
-              <p>Download the latest Android app build and update your device.</p>
+              <p className='font-medium text-foreground'>In-app update</p>
+              <p>Open DuckPay on your Android device to download and install the update directly.</p>
             </div>
           </div>
         </div>
 
         <DialogFooter className='flex-col gap-2 sm:flex-col'>
-          <Button asChild className='w-full'>
-            <Link href={Routes.downloadAndroidApp}>Update now</Link>
+          <Button
+            type='button'
+            className='w-full'
+            onClick={() => closeWithSnooze(UPDATE_APP_REMIND_LATER_MS)}
+          >
+            Got it
           </Button>
           <div className='flex w-full items-center justify-between gap-2'>
             <Button

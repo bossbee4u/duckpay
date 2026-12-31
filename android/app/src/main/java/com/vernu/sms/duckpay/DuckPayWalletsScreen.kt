@@ -1,30 +1,31 @@
 package com.vernu.sms.duckpay
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,202 +33,168 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import com.vernu.sms.ui.theme.Orange700
+import com.vernu.sms.ui.theme.OrangeLight
 import com.vernu.sms.ui.theme.TextbeeTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class InstalledAppItem(
+    val label: String,
+    val packageName: String,
+    val icon: ImageBitmap? = null,
+)
+
+private object InstalledAppsCache {
+    @Volatile
+    var apps: List<InstalledAppItem>? = null
+}
 
 /**
- * Wallet selector screen styled with the existing DuckPay/Material3 theme
- * (Orange700 primary accent — zero Numa green icons).
+ * Displays real installed launchable apps on the device.
+ * All labels and icons are preloaded once on Dispatchers.IO and cached in memory
+ * so switching tabs and scrolling stay instant and 60fps smooth.
  */
 @Composable
 fun DuckPayWalletsScreen(
     selectedPackages: Set<String>,
     onTogglePackage: (String, Boolean) -> Unit,
-    onSelectPakistaniPresets: () -> Unit,
-    onAddCustomPackage: (String) -> Boolean,
-    modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    var customPackage by remember { mutableStateOf("") }
-    var customError by remember { mutableStateOf<String?>(null) }
-    var showBlocked by remember { mutableStateOf(false) }
+    var installedApps by remember { mutableStateOf(InstalledAppsCache.apps.orEmpty()) }
+    var loading by remember { mutableStateOf(InstalledAppsCache.apps == null) }
 
-    val presets = remember(query) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) SecurityGuards.PRESET_PAKISTANI_WALLETS
-        else SecurityGuards.PRESET_PAKISTANI_WALLETS.filter {
-            it.displayName.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+    LaunchedEffect(Unit) {
+        if (InstalledAppsCache.apps != null) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveInfos = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            val seen = mutableSetOf<String>()
+            resolveInfos
+                .mapNotNull { info ->
+                    val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                    if (pkg == context.packageName) return@mapNotNull null
+                    if (SecurityGuards.isBlocked(pkg)) return@mapNotNull null
+                    if (!seen.add(pkg)) return@mapNotNull null
+                    val label = info.loadLabel(pm).toString().trim().ifBlank { pkg }
+                    val icon = runCatching {
+                        info.loadIcon(pm).toBitmap(width = 64, height = 64).asImageBitmap()
+                    }.getOrNull()
+                    InstalledAppItem(label = label, packageName = pkg, icon = icon)
+                }
+                .sortedWith(
+                    compareByDescending<InstalledAppItem> { selectedPackages.contains(it.packageName) }
+                        .thenBy { it.label.lowercase() }
+                )
         }
+        InstalledAppsCache.apps = loaded
+        installedApps = loaded
+        loading = false
     }
 
-    val customSelected = remember(selectedPackages) {
-        val presetPkgs = SecurityGuards.PRESET_PAKISTANI_WALLETS.map { it.packageName }.toSet()
-        selectedPackages.filterNot { it in presetPkgs }.sorted()
+    val filtered = remember(installedApps, query, selectedPackages) {
+        val trimmed = query.trim().lowercase()
+        val base = if (trimmed.isEmpty()) installedApps else installedApps.filter {
+            it.label.lowercase().contains(trimmed) || it.packageName.lowercase().contains(trimmed)
+        }
+        base.sortedWith(
+            compareByDescending<InstalledAppItem> { selectedPackages.contains(it.packageName) }
+                .thenBy { it.label.lowercase() }
+        )
     }
 
     LazyColumn(
-        modifier = modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        item(key = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Apps",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Box(
+                    modifier = Modifier
+                        .background(OrangeLight, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
                     Text(
-                        text = "Monitored Wallets",
-                        style = MaterialTheme.typography.headlineSmall,
+                        text = "${selectedPackages.size} enabled",
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "${selectedPackages.size} active · messaging & OTP apps always blocked",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Orange700,
                     )
                 }
             }
         }
 
-        item {
+        item(key = "search") {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search wallets") },
+                placeholder = { Text("Search installed apps...") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
         }
 
-        item {
-            OutlinedButton(onClick = onSelectPakistaniPresets, modifier = Modifier.fillMaxWidth()) {
-                Text("Select All Pakistani Wallet Presets")
-            }
-        }
-
-        items(presets, key = { it.packageName }) { wallet ->
-            val enabled = wallet.packageName in selectedPackages
-            WalletToggleCard(
-                monogram = wallet.monogram,
-                title = wallet.displayName,
-                packageName = wallet.packageName,
-                enabled = enabled,
-                onToggle = { onTogglePackage(wallet.packageName, it) },
-            )
-        }
-
-        if (customSelected.isNotEmpty()) {
-            item {
+        if (loading) {
+            item(key = "loading") {
                 Text(
-                    "Custom Bank Apps",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 4.dp),
+                    text = "Loading installed apps...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
-            items(customSelected, key = { it }) { pkg ->
-                val badge = pkg.substringAfterLast('.').take(2).uppercase()
-                WalletToggleCard(
-                    monogram = badge,
-                    title = pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() },
-                    packageName = pkg,
-                    enabled = true,
-                    onToggle = { onTogglePackage(pkg, it) },
+        } else if (filtered.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    text = if (query.isBlank()) "No apps found on this device." else "No apps match \"$query\".",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Add Custom Bank Package", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(
-                        value = customPackage,
-                        onValueChange = {
-                            customPackage = it
-                            customError = null
-                        },
-                        label = { Text("e.g. com.hbl.mobilebanking") },
-                        isError = customError != null,
-                        supportingText = customError?.let { msg -> { Text(msg) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            val added = onAddCustomPackage(customPackage.trim())
-                            if (added) customPackage = ""
-                            else customError = "Invalid or blocked by anti-hijacking guard"
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Add Bank App")
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                "Anti-Hijacking Guard (${SecurityGuards.BLOCKED_PACKAGES.size} blocked)",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        TextButton(onClick = { showBlocked = !showBlocked }) {
-                            Text(if (showBlocked) "Hide" else "View")
-                        }
-                    }
-                    if (showBlocked) {
-                        SecurityGuards.BLOCKED_PACKAGES.sorted().forEach { pkg ->
-                            Text(
-                                pkg,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+        } else {
+            items(
+                items = filtered,
+                key = { it.packageName },
+                contentType = { "app_row" },
+            ) { app ->
+                val enabled = selectedPackages.contains(app.packageName)
+                InstalledAppRow(
+                    app = app,
+                    enabled = enabled,
+                    onToggle = { onTogglePackage(app.packageName, it) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun WalletToggleCard(
-    monogram: String,
-    title: String,
-    packageName: String,
+private fun InstalledAppRow(
+    app: InstalledAppItem,
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
@@ -242,63 +209,78 @@ private fun WalletToggleCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (enabled) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = monogram,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (app.icon != null) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = app.label,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(OrangeLight, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = app.label.take(2).uppercase(),
+                        color = Orange700,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
+
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Medium)
                 Text(
-                    packageName,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = app.label,
+                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = app.packageName,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = enabled, onCheckedChange = onToggle)
+
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+            )
         }
     }
 }
 
-@Preview(showBackground = true, name = "Wallets — Light")
+@Preview(showBackground = true, name = "DuckPay Apps — Light")
 @Composable
-private fun DuckPayWalletsPreviewLight() {
+private fun DuckPayAppsPreviewLight() {
     TextbeeTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
-            DuckPayWalletsScreen(
-                selectedPackages = setOf("pk.com.telenor.phoenix", "com.techlogix.mobilinkcustomer", "com.hbl.mobilebanking"),
-                onTogglePackage = { _, _ -> },
-                onSelectPakistaniPresets = {},
-                onAddCustomPackage = { true },
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Apps", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                InstalledAppRow(
+                    app = InstalledAppItem("Easypaisa", "pk.com.telenor.phoenix"),
+                    enabled = true,
+                    onToggle = {},
+                )
+            }
         }
     }
 }
 
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "Wallets — Dark")
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckPay Apps — Dark")
 @Composable
-private fun DuckPayWalletsPreviewDark() {
+private fun DuckPayAppsPreviewDark() {
     TextbeeTheme(darkTheme = true) {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            DuckPayWalletsScreen(
-                selectedPackages = setOf("pk.com.telenor.phoenix", "com.sadapay.app"),
-                onTogglePackage = { _, _ -> },
-                onSelectPakistaniPresets = {},
-                onAddCustomPackage = { true },
-            )
-        }
+        DuckPayAppsPreviewLight()
     }
 }

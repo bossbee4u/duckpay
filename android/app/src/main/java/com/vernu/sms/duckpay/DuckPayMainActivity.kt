@@ -1,17 +1,25 @@
 package com.vernu.sms.duckpay
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,14 +29,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -40,7 +50,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +76,8 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.vernu.sms.BuildConfig
+import com.vernu.sms.ui.theme.Orange700
+import com.vernu.sms.ui.theme.OrangeLight
 import com.vernu.sms.ui.theme.StatusColors
 import com.vernu.sms.ui.theme.TextbeeTheme
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +96,7 @@ import java.util.concurrent.TimeUnit
 
 private enum class DuckPayTab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
-    WALLETS("Wallets", Icons.Default.AccountBalanceWallet),
+    APPS("Apps", Icons.Default.Apps),
     SETTINGS("Settings", Icons.Default.Settings),
 }
 
@@ -94,19 +111,41 @@ class DuckPayMainActivity : ComponentActivity() {
         settings = DuckPaySettingsManager(applicationContext)
         logStore = DuckPayActivityLogStore(applicationContext)
 
-        // Seed dev/prod BuildConfig API URL on first launch when unset.
-        val prefs = getSharedPreferences("duckpay_collector_prefs", Context.MODE_PRIVATE)
-        if (!prefs.contains("api_base_url")) {
+        // Seed BuildConfig API URL on first launch or migrate old local dev URL.
+        val currentUrl = settings.apiBaseUrl
+        if (
+            currentUrl.isBlank() ||
+            currentUrl.contains("192.168.119.210") ||
+            currentUrl.contains("localhost:3001") ||
+            currentUrl.contains("10.0.2.2:3001")
+        ) {
             settings.apiBaseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
         }
 
         setContent {
             TextbeeTheme {
-                DuckPayShell(
-                    settings = settings,
-                    logStore = logStore,
-                    resumeTick = resumeTick,
-                )
+                var isLinked by remember { mutableStateOf(settings.getDeviceKey().isNotBlank()) }
+                if (!isLinked) {
+                    DuckPayLoginScreen(
+                        settings = settings,
+                        onLinked = {
+                            if (settings.forwardingEnabled) {
+                                DuckPayForegroundService.start(applicationContext)
+                            }
+                            isLinked = true
+                        },
+                    )
+                } else {
+                    DuckPayShell(
+                        settings = settings,
+                        logStore = logStore,
+                        resumeTick = resumeTick,
+                        onUnlinked = {
+                            DuckPayForegroundService.stop(applicationContext)
+                            isLinked = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -132,6 +171,33 @@ private fun getBatteryPercent(context: Context): Int {
 private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
     val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
     return pm.isIgnoringBatteryOptimizations(context.packageName)
+}
+
+private fun isPostNotificationsGranted(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+    return ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
+}
+
+private fun requestIgnoreBatteryOptimizations(context: Context) {
+    try {
+        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        try {
+            val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        } catch (_: Exception) {
+            OemAutostartHelper.openVendorSettings(context)
+        }
+    }
 }
 
 private suspend fun sendHeartbeatPing(
@@ -168,18 +234,77 @@ private suspend fun sendHeartbeatPing(
 }
 
 @Composable
+private fun DuckPayLoginScreen(
+    settings: DuckPaySettingsManager,
+    onLinked: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "DuckPay",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Link this device once to start forwarding payments",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            DuckPayLinkDeviceCard(
+                settings = settings,
+                onLinked = onLinked,
+            )
+        }
+    }
+}
+
+@Composable
 private fun DuckPayShell(
     settings: DuckPaySettingsManager,
     logStore: DuckPayActivityLogStore,
     resumeTick: Int,
+    onUnlinked: () -> Unit,
 ) {
+    val context = LocalContext.current
     var activeTab by remember { mutableStateOf(DuckPayTab.HOME) }
     var forwardingEnabled by remember { mutableStateOf(settings.forwardingEnabled) }
     var selectedPackages by remember { mutableStateOf(settings.selectedPackages) }
-    var logs by remember { mutableStateOf(logStore.getRecent(15)) }
+    val logChangeTick by DuckPayActivityLogStore.changes.collectAsState()
+    var logs by remember { mutableStateOf(logStore.getRecent(50)) }
 
-    LaunchedEffect(resumeTick, activeTab) {
-        logs = logStore.getRecent(15)
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    // Ask for required runtime notification permission automatically on launch.
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isPostNotificationsGranted(context)) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Flush any queued offline payments whenever the app opens or resumes.
+    LaunchedEffect(resumeTick) {
+        withContext(Dispatchers.IO) {
+            val forwarder = DuckPayForwarderClient(settings)
+            DuckPayQueueStore.flushQueue(context.applicationContext, settings, forwarder, logStore)
+        }
+    }
+
+    LaunchedEffect(resumeTick, activeTab, logChangeTick) {
+        logs = logStore.getRecent(50)
         selectedPackages = settings.selectedPackages
         forwardingEnabled = settings.forwardingEnabled
     }
@@ -223,7 +348,7 @@ private fun DuckPayShell(
                     resumeTick = resumeTick,
                 )
 
-                DuckPayTab.WALLETS -> DuckPayWalletsScreen(
+                DuckPayTab.APPS -> DuckPayWalletsScreen(
                     selectedPackages = selectedPackages,
                     onTogglePackage = { pkg, enabled ->
                         if (SecurityGuards.isBlocked(pkg)) return@DuckPayWalletsScreen
@@ -231,22 +356,18 @@ private fun DuckPayShell(
                         selectedPackages = next
                         settings.selectedPackages = next
                     },
-                    onSelectPakistaniPresets = {
-                        val all = SecurityGuards.PRESET_PAKISTANI_WALLETS.map { it.packageName }.toSet()
-                        val next = selectedPackages + all
-                        selectedPackages = next
-                        settings.selectedPackages = next
-                    },
-                    onAddCustomPackage = { raw ->
-                        if (!SecurityGuards.isValidCustomPackage(raw)) return@DuckPayWalletsScreen false
-                        val next = selectedPackages + raw.trim().lowercase(Locale.US)
-                        selectedPackages = next
-                        settings.selectedPackages = next
-                        true
-                    },
                 )
 
-                DuckPayTab.SETTINGS -> DuckPaySettingsScreen(settings = settings)
+                DuckPayTab.SETTINGS -> DuckPaySettingsScreen(
+                    settings = settings,
+                    forwardingEnabled = forwardingEnabled,
+                    onToggleForwarding = {
+                        forwardingEnabled = it
+                        settings.forwardingEnabled = it
+                    },
+                    resumeTick = resumeTick,
+                    onUnlinked = onUnlinked,
+                )
             }
         }
     }
@@ -266,48 +387,116 @@ private fun DuckPayHomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hasNotifAccess = remember(resumeTick) { isNotificationListenerGranted(context) }
-    val ignoringBattery = remember(resumeTick) { isIgnoringBatteryOptimizations(context) }
-    val batteryPct = remember(resumeTick) { getBatteryPercent(context) }
-    val hasDeviceKey = remember(resumeTick) { settings.getDeviceKey().isNotBlank() }
-    var keepAlive by remember { mutableStateOf(settings.forwardingEnabled) }
-    var pingStatus by remember { mutableStateOf<String?>(null) }
-    var pinging by remember { mutableStateOf(false) }
-
-    val okCount = remember(logs) { logs.count { it.badge.contains("OK") } }
     val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+
+    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadPercent by remember { mutableIntStateOf(0) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        updateInfo = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+    }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
-            Text(
-                text = "DuckPay",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = "Payment Notification Collector · ${Build.MODEL}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        item(key = "home_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "DuckPay",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (logs.isNotEmpty()) {
+                    TextButton(onClick = onClearLogs) { Text("Clear") }
+                }
+            }
+        }
+
+        updateInfo?.let { info ->
+            item(key = "update_card") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Update Available · v${info.versionName}",
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = info.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        if (downloading) {
+                            LinearProgressIndicator(
+                                progress = { downloadProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = "Downloading update… $downloadPercent%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        } else {
+                            Button(
+                                onClick = {
+                                    downloading = true
+                                    downloadProgress = 0f
+                                    downloadPercent = 0
+                                    updateError = null
+                                    scope.launch {
+                                        DuckPayUpdater.downloadApk(context, info.apkUrl) { frac, pct ->
+                                            downloadProgress = frac
+                                            downloadPercent = pct
+                                        }.onSuccess { apkFile ->
+                                            downloading = false
+                                            val launched = DuckPayUpdater.installApk(context, apkFile)
+                                            if (!launched) {
+                                                updateError = "Allow 'Install unknown apps' then tap Update again."
+                                            }
+                                        }.onFailure { err ->
+                                            downloading = false
+                                            updateError = err.message ?: "Download failed"
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text("Update Now")
+                            }
+                        }
+                        updateError?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (!hasNotifAccess) {
-            item {
+            item(key = "notif_banner") {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Notification Access Required", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Grant Notification Access to DuckPay so it can capture Easypaisa, JazzCash, SadaPay, and NayaPay alerts.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
                         Button(onClick = { OemAutostartHelper.openNotificationListenerSettings(context) }) {
                             Text("Enable Notification Access")
                         }
@@ -316,155 +505,14 @@ private fun DuckPayHomeScreen(
             }
         }
 
-        if (!hasDeviceKey) {
-            item {
-                DuckPayLinkDeviceCard(
-                    settings = settings,
-                    onLinked = {
-                        pingStatus = "Device linked! Ready to forward payments."
-                    },
-                )
-            }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text("Forwarding Active", fontWeight = FontWeight.Medium)
-                            Text(
-                                if (forwardingEnabled) "Watching $selectedCount wallet(s)" else "Paused",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = forwardingEnabled, onCheckedChange = onToggleForwarding)
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text("24/7 Keep-Alive Service", fontWeight = FontWeight.Medium)
-                            Text(
-                                "Prevents OEM battery killers from stopping capture",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = keepAlive,
-                            onCheckedChange = { enabled ->
-                                keepAlive = enabled
-                                if (enabled) DuckPayForegroundService.start(context)
-                                else DuckPayForegroundService.stop(context)
-                            },
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Battery / Forwarded", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${if (batteryPct >= 0) "$batteryPct%" else "—"} · $okCount / ${logs.size} OK",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Notification Access", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (hasNotifAccess) "Granted" else "Missing",
-                            color = if (hasNotifAccess) StatusColors.success else StatusColors.error,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Background Battery", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (ignoringBattery) "Unrestricted" else "Restricted",
-                            color = if (ignoringBattery) StatusColors.success else StatusColors.warning,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { OemAutostartHelper.openVendorSettings(context) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Battery Setup")
-                        }
-                        Button(
-                            enabled = !pinging,
-                            onClick = {
-                                pinging = true
-                                pingStatus = "Pinging server..."
-                                scope.launch {
-                                    val (_, msg) = sendHeartbeatPing(
-                                        settings.apiBaseUrl,
-                                        settings.getDeviceKey(),
-                                        settings.deviceId,
-                                    )
-                                    pingStatus = msg
-                                    pinging = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Test Ping")
-                        }
-                    }
-
-                    pingStatus?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Recent Activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (logs.isNotEmpty()) {
-                    TextButton(onClick = onClearLogs) { Text("Clear") }
-                }
-            }
-        }
-
         if (logs.isEmpty()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            item(key = "empty_logs") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        text = "No payments captured yet. Once Notification Access & Device Key are set, incoming wallet payments appear here.",
+                        text = "No notifications captured yet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -472,8 +520,13 @@ private fun DuckPayHomeScreen(
                 }
             }
         } else {
-            items(logs) { entry ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            items(items = logs, key = { "${it.transactionId}_${it.postedAtMillis}" }) { entry ->
+                val isSent = entry.badge.equals("Sent", ignoreCase = true) ||
+                    entry.badge.contains("OK", ignoreCase = true)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -481,7 +534,7 @@ private fun DuckPayHomeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${entry.provider.uppercase()} · ${entry.amount?.let { "Rs. $it" } ?: "Unparsed"}",
+                                text = "${entry.provider.uppercase()} · ${entry.amount?.let { "Rs. $it" } ?: "Payment"}",
                                 fontWeight = FontWeight.Medium,
                             )
                             Text(
@@ -491,12 +544,21 @@ private fun DuckPayHomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                            text = entry.badge,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (entry.badge.contains("OK")) StatusColors.success else StatusColors.error,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = if (isSent) OrangeLight else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(999.dp),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = if (isSent) "Sent" else "Waiting",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSent) Orange700 else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -505,19 +567,38 @@ private fun DuckPayHomeScreen(
 }
 
 @Composable
-private fun DuckPaySettingsScreen(settings: DuckPaySettingsManager) {
+private fun DuckPaySettingsScreen(
+    settings: DuckPaySettingsManager,
+    forwardingEnabled: Boolean,
+    onToggleForwarding: (Boolean) -> Unit,
+    resumeTick: Int,
+    onUnlinked: () -> Unit,
+) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var localTick by remember { mutableIntStateOf(0) }
 
-    var apiBaseUrl by remember { mutableStateOf(settings.apiBaseUrl) }
-    var deviceKey by remember { mutableStateOf(settings.getDeviceKey()) }
-    var showKey by remember { mutableStateOf(false) }
-    var deviceId by remember { mutableStateOf(settings.deviceId) }
-    var cloudSync by remember { mutableStateOf(settings.cloudSyncEnabled) }
-    var directEnabled by remember { mutableStateOf(settings.directWebhookEnabled) }
-    var directUrl by remember { mutableStateOf(settings.directWebhookUrl) }
-    var directToken by remember { mutableStateOf(settings.getDirectWebhookToken()) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                localTick += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val combinedTick = resumeTick + localTick
+    val notifAccess = remember(combinedTick) { isNotificationListenerGranted(context) }
+    val batteryUnrestricted = remember(combinedTick) { isIgnoringBatteryOptimizations(context) }
+    val pushPermGranted = remember(combinedTick) { isPostNotificationsGranted(context) }
+    var keepAlive by remember { mutableStateOf(settings.forwardingEnabled) }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        localTick += 1
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -526,152 +607,93 @@ private fun DuckPaySettingsScreen(settings: DuckPaySettingsManager) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "Pair this device with a 6-character code or QR code from your DuckPay dashboard.",
+                text = "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SettingsToggleRow(
+                        title = "Payment Forwarding",
+                        subtitle = if (forwardingEnabled) "Active" else "Paused",
+                        checked = forwardingEnabled,
+                        onCheckedChange = onToggleForwarding,
+                    )
+                    SettingsToggleRow(
+                        title = "24/7 Keep-Alive Service",
+                        subtitle = "Keep running in background",
+                        checked = keepAlive,
+                        onCheckedChange = { enabled ->
+                            keepAlive = enabled
+                            if (enabled) DuckPayForegroundService.start(context)
+                            else DuckPayForegroundService.stop(context)
+                        },
+                    )
+                    SettingsToggleRow(
+                        title = "Notification Access",
+                        subtitle = if (notifAccess) "Granted" else "Required",
+                        checked = notifAccess,
+                        onCheckedChange = { OemAutostartHelper.openNotificationListenerSettings(context) },
+                    )
+                    SettingsToggleRow(
+                        title = "Unrestricted Battery",
+                        subtitle = if (batteryUnrestricted) "Granted" else "Tap to allow background use",
+                        checked = batteryUnrestricted,
+                        onCheckedChange = { requestIgnoreBatteryOptimizations(context) },
+                    )
+                    SettingsToggleRow(
+                        title = "App Notifications",
+                        subtitle = if (pushPermGranted) "Granted" else "Required for keep-alive",
+                        checked = pushPermGranted,
+                        onCheckedChange = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !pushPermGranted) {
+                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = {
+                    settings.clearPairing()
+                    onUnlinked()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Unlink Device", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-
-        item {
-            DuckPayLinkDeviceCard(
-                settings = settings,
-                onLinked = {
-                    apiBaseUrl = settings.apiBaseUrl
-                    deviceKey = settings.getDeviceKey()
-                    deviceId = settings.deviceId
-                    statusMessage = "Linked successfully!"
-                },
-            )
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Cloud Sync (Recommended)", fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Sync to DuckPay API")
-                        Switch(checked = cloudSync, onCheckedChange = { cloudSync = it })
-                    }
-                    OutlinedTextField(
-                        value = apiBaseUrl,
-                        onValueChange = { apiBaseUrl = it },
-                        label = { Text("API Base URL") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = deviceKey,
-                        onValueChange = { deviceKey = it },
-                        label = { Text("Device Key (dp_dev_*)") },
-                        visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            TextButton(onClick = { showKey = !showKey }) {
-                                Text(if (showKey) "Hide" else "Show")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = deviceId,
-                        onValueChange = { deviceId = it },
-                        label = { Text("Device ID") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-            }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Direct Webhook (Optional)", fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Enable Direct POST")
-                        Switch(checked = directEnabled, onCheckedChange = { directEnabled = it })
-                    }
-                    if (directEnabled) {
-                        OutlinedTextField(
-                            value = directUrl,
-                            onValueChange = { directUrl = it },
-                            label = { Text("Webhook URL (https://...)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = directToken,
-                            onValueChange = { directToken = it },
-                            label = { Text("Bearer Token (optional)") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Button(
-                onClick = {
-                    settings.apiBaseUrl = apiBaseUrl.trim()
-                    settings.setDeviceKey(deviceKey.trim())
-                    settings.deviceId = deviceId.trim()
-                    settings.cloudSyncEnabled = cloudSync
-                    settings.directWebhookEnabled = directEnabled
-                    settings.directWebhookUrl = directUrl.trim()
-                    settings.setDirectWebhookToken(directToken.trim())
-                    statusMessage = "Saved securely (KeyStore AES-256-GCM)."
-                    scope.launch {
-                        val (ok, msg) = sendHeartbeatPing(
-                            settings.apiBaseUrl,
-                            settings.getDeviceKey(),
-                            settings.deviceId,
-                        )
-                        statusMessage = if (ok) "Saved · $msg" else "Saved · $msg"
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Save & Test Connection")
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            OutlinedButton(
-                onClick = { OemAutostartHelper.openNotificationListenerSettings(context) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Open Notification Access Settings")
-            }
-
-            OutlinedButton(
-                onClick = { OemAutostartHelper.openVendorSettings(context) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Open Battery / Autostart Settings")
-            }
-
-            statusMessage?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

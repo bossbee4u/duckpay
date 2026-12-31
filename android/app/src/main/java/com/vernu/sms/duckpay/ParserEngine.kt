@@ -73,6 +73,40 @@ object ParserEngine {
         ParserRule("meezan", "Meezan Bank", "com.softech.shajar", COMMON_AMOUNT, COMMON_TX_ID, COMMON_SENDER, priority = 65),
     )
 
+    private val NON_PAYMENT_REGEX = Regex(
+        """\b(otp|one[- ]time password|verification code|security code|login code|pin code|reset password|cashback|discount|promo|promotional|offer|voucher|coupon|survey|congratulations|win\b|lucky draw|free minutes|data bundle|subscribe|flash sale|limited time)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val OUTGOING_REGEX = Regex(
+        """\b(you sent|you have sent|sent rs\.?|sent pkr|transferred to|paid to|payment to|debited|withdrawn|withdrawal|purchase at|bill payment|top[- ]?up successful|recharged)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val INCOMING_REGEX = Regex(
+        """\b(received|credited|deposited|sent you|has sent you|payment from|incoming|money received|funds received|you have received)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val CURRENCY_REGEX = Regex(
+        """(?:rs\.?|pkr)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Conservative filter keeping only incoming payment notifications.
+     * Drops OTP/login/promo/cashback/survey alerts and obvious outgoing debits.
+     */
+    fun isIncomingPayment(title: String, text: String): Boolean {
+        val combined = "$title $text".replace(Regex("""\s+"""), " ").trim()
+        if (combined.isEmpty()) return false
+        if (NON_PAYMENT_REGEX.containsMatchIn(combined)) return false
+        val hasIncoming = INCOMING_REGEX.containsMatchIn(combined)
+        if (OUTGOING_REGEX.containsMatchIn(combined) && !hasIncoming) return false
+        if (hasIncoming) return true
+        return CURRENCY_REGEX.containsMatchIn(combined)
+    }
+
     fun mergeRules(remoteRules: List<ParserRule>): List<ParserRule> {
         val merged = LinkedHashMap<String, ParserRule>()
         DEFAULT_RULES.forEach { merged[it.provider.lowercase(Locale.US)] = it }

@@ -72,6 +72,14 @@ class DuckPaySettingsManager(context: Context) {
     fun getDirectWebhookToken(): String = decryptSecret(KEY_WEBHOOK_TOKEN_ENC)
     fun setDirectWebhookToken(rawToken: String) = encryptSecret(KEY_WEBHOOK_TOKEN_ENC, rawToken.trim())
 
+    fun clearPairing() {
+        prefs.edit()
+            .remove(KEY_DEVICE_KEY_ENC)
+            .remove(KEY_ACCOUNT_EMAIL)
+            .remove(KEY_LINKED_DEVICE_NAME)
+            .apply()
+    }
+
     private fun encryptSecret(prefKey: String, plaintext: String) {
         if (plaintext.isEmpty()) {
             prefs.edit().remove(prefKey).apply()
@@ -145,7 +153,7 @@ class DuckPaySettingsManager(context: Context) {
         private const val KEY_ALIAS = "duckpay_aes256_gcm_key"
         private const val AES_GCM = "AES/GCM/NoPadding"
 
-        private const val DEFAULT_API_BASE_URL = "https://api.duckpay.com/api/v1"
+        private const val DEFAULT_API_BASE_URL = "https://duckpay-t6ue.onrender.com/api/v1"
 
         private const val KEY_FORWARDING_ENABLED = "forwarding_enabled"
         private const val KEY_CLOUD_SYNC_ENABLED = "cloud_sync_enabled"

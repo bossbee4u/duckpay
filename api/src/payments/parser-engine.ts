@@ -35,6 +35,33 @@ export interface ParseResult {
 const MAX_INPUT_LENGTH = 2000
 const MAX_DOC_ID_LENGTH = 120
 
+const NON_PAYMENT_REGEX =
+  /\b(otp|one[- ]time password|verification code|security code|login code|pin code|reset password|cashback|discount|promo|promotional|offer|voucher|coupon|survey|congratulations|win\b|lucky draw|free minutes|data bundle|subscribe|flash sale|limited time)\b/i
+
+const OUTGOING_REGEX =
+  /\b(you sent|you have sent|sent rs\.?|sent pkr|transferred to|paid to|payment to|debited|withdrawn|withdrawal|purchase at|bill payment|top[- ]?up successful|recharged)\b/i
+
+const INCOMING_REGEX =
+  /\b(received|credited|deposited|sent you|has sent you|payment from|incoming|money received|funds received|you have received)\b/i
+
+/**
+ * Conservative filter keeping only incoming payment notifications.
+ * Drops OTP/login/promo/cashback/survey alerts and obvious outgoing debits.
+ */
+export function isIncomingPaymentNotification(
+  title: string,
+  text: string,
+): boolean {
+  const combined = `${title} ${text}`.replace(/\s+/g, ' ').trim()
+  if (!combined) return false
+  if (NON_PAYMENT_REGEX.test(combined)) return false
+  const hasIncoming = INCOMING_REGEX.test(combined)
+  if (OUTGOING_REGEX.test(combined) && !hasIncoming) return false
+  if (hasIncoming) return true
+  // Allow numeric currency amounts only when not flagged as promo/OTP/outgoing.
+  return /(?:rs\.?|pkr)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/i.test(combined)
+}
+
 function safeMatch(pattern: string, input: string): string | null {
   if (!pattern || pattern.length > 300) return null
   try {

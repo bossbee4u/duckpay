@@ -23,9 +23,10 @@ data class ForwardOutcome(
 class DuckPayForwarderClient(
     private val settings: DuckPaySettingsManager,
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build(),
 ) {
 
@@ -91,6 +92,49 @@ class DuckPayForwarderClient(
             badge = badge,
             detail = notes.joinToString(" · ").ifEmpty { "No destination configured" },
         )
+    }
+
+    fun fetchRemoteRules(): List<ParserRule>? {
+        val deviceKey = settings.getDeviceKey()
+        if (deviceKey.isBlank()) return null
+        return runCatching {
+            val url = "${settings.apiBaseUrl.trimEnd('/')}/payments/parser-rules"
+            val req = Request.Builder()
+                .url(url)
+                .header("x-api-key", deviceKey)
+                .header("User-Agent", "DuckPay/1.0.0 (Android)")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("rules")
+                    ?: return@runCatching null
+                buildList<ParserRule> {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        add(
+                            ParserRule(
+                                provider = o.getString("provider"),
+                                displayName = o.optString("displayName", o.getString("provider")),
+                                packageName = o.getString("packageName"),
+                                amountPatterns = o.optJSONArray("amountPatterns").toStringList(),
+                                txIdPatterns = o.optJSONArray("txIdPatterns").toStringList(),
+                                senderPatterns = o.optJSONArray("senderPatterns").toStringList(),
+                                enabled = o.optBoolean("enabled", true),
+                                priority = o.optInt("priority", 50),
+                            )
+                        )
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun org.json.JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return buildList {
+            for (i in 0 until length()) add(optString(i))
+        }.filter { it.isNotBlank() }
     }
 
     private fun postWithRetry(
