@@ -148,10 +148,10 @@ export default function WebhooksSection() {
             <>
               Need more? Contact{' '}
               <a
-                href='mailto:support@duckpay.store'
+                href='mailto:support@duckpay.com'
                 className='font-medium text-foreground underline underline-offset-4'
               >
-                support@duckpay.store
+                support@duckpay.com
               </a>
               .
             </>

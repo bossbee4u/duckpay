@@ -1,5 +1,5 @@
 export const BRAND_NAME = 'DuckPay'
-export const BRAND_DOMAIN = 'duckpay.store'
+export const BRAND_DOMAIN = 'duckpay.com'
 export const BRAND_APP_URL = `https://${BRAND_DOMAIN}`
 export const BRAND_API_URL = `https://api.${BRAND_DOMAIN}`
 export const BRAND_ANDROID_PACKAGE = 'com.duckpay.app'

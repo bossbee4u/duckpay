@@ -1,8 +1,8 @@
 export const Brand = {
   name: 'DuckPay',
-  domain: 'duckpay.store',
-  appUrl: 'https://duckpay.store',
-  apiUrl: 'https://duckpay-t6ue.onrender.com',
+  domain: 'duckpay.com',
+  appUrl: 'https://duckpay.com',
+  apiUrl: 'https://api.duckpay.com',
   androidPackage: 'com.duckpay.app',
   licensePrefix: 'DP-LIVE-',
   apiKeyPrefix: 'sk_live_',
@@ -11,5 +11,5 @@ export const Brand = {
     timestamp: 'X-DuckPay-Timestamp',
     signature: 'X-DuckPay-Signature',
   },
-  supportEmail: 'support@duckpay.store',
+  supportEmail: 'support@duckpay.com',
 } as const

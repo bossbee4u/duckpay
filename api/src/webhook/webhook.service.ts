@@ -425,7 +425,7 @@ export class WebhookService {
       if (existingCount >= webhookLimit) {
         throw new HttpException(
           {
-            message: `Your plan allows up to ${webhookLimit} webhook subscription${webhookLimit === 1 ? '' : 's'} and you have ${existingCount}. Delete one, upgrade your plan, or contact support@duckpay.store for a higher limit.`,
+            message: `Your plan allows up to ${webhookLimit} webhook subscription${webhookLimit === 1 ? '' : 's'} and you have ${existingCount}. Delete one, upgrade your plan, or contact support@duckpay.com for a higher limit.`,
             hasReachedLimit: true,
             webhookLimit,
             webhookCount: existingCount,
@@ -1277,7 +1277,7 @@ export class WebhookService {
       deletedAt: null,
     })
 
-    const ctaUrlBase = process.env.FRONTEND_URL || 'https://duckpay.store'
+    const ctaUrlBase = process.env.FRONTEND_URL || 'https://duckpay.com'
     const disabledInThisRun: {
       subscriptionId: string
       deliveryUrl: string
