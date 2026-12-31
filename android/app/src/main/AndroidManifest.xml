@@ -10,19 +10,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Package visibility for Pakistani wallet & banking apps -->
+    <!-- Discover launcher apps for the user-selectable Apps monitor screen -->
     <queries>
-        <package android:name="pk.com.telenor.phoenix" />
-        <package android:name="com.techlogix.mobilinkcustomer" />
-        <package android:name="com.sadapay.app" />
-        <package android:name="com.nayapay.app" />
-        <package android:name="com.hbl.mobilebanking" />
-        <package android:name="com.mcb.mobilebanking" />
-        <package android:name="com.bankalfalah.alfa" />
-        <package android:name="com.softech.shajar" />
-        <package android:name="com.finja.customer" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -38,16 +28,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SMSGateway">
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-
         <service
             android:name=".duckpay.PaymentNotificationListener"
             android:label="DuckPay Payment Listener"
@@ -57,16 +37,6 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
         <service
             android:name=".duckpay.DuckPayForegroundService"

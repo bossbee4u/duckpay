@@ -390,9 +390,6 @@ private fun DuckPayHomeScreen(
     val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
-    var downloading by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableStateOf(0f) }
-    var downloadPercent by remember { mutableIntStateOf(0) }
     var updateError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -440,42 +437,16 @@ private fun DuckPayHomeScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
-                        if (downloading) {
-                            LinearProgressIndicator(
-                                progress = { downloadProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(
-                                text = "Downloading update… $downloadPercent%",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        } else {
-                            Button(
-                                onClick = {
-                                    downloading = true
-                                    downloadProgress = 0f
-                                    downloadPercent = 0
-                                    updateError = null
-                                    scope.launch {
-                                        DuckPayUpdater.downloadApk(context, info.apkUrl) { frac, pct ->
-                                            downloadProgress = frac
-                                            downloadPercent = pct
-                                        }.onSuccess { apkFile ->
-                                            downloading = false
-                                            val launched = DuckPayUpdater.installApk(context, apkFile)
-                                            if (!launched) {
-                                                updateError = "Allow 'Install unknown apps' then tap Update again."
-                                            }
-                                        }.onFailure { err ->
-                                            downloading = false
-                                            updateError = err.message ?: "Download failed"
-                                        }
-                                    }
-                                },
-                            ) {
-                                Text("Update Now")
-                            }
+                        Button(
+                            onClick = {
+                                updateError = null
+                                val opened = DuckPayUpdater.openUpdateUrl(context, info.apkUrl)
+                                if (!opened) {
+                                    updateError = "Could not open download link."
+                                }
+                            },
+                        ) {
+                            Text("Download Update")
                         }
                         updateError?.let {
                             Text(
