@@ -11,6 +11,9 @@ const ACCOUNT_ROUTES = new Set([
   'GET /auth/who-am-i',
   'GET /gateway/stats',
   'GET /billing/current-subscription',
+  'POST /payments/ingest',
+  'POST /payments/heartbeat',
+  'GET /payments/parser-rules',
 ])
 
 const VERSION_PREFIX = /^\/api\/v\d+(?=\/)/i

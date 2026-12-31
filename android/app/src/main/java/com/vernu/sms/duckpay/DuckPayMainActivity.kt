@@ -57,10 +57,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.vernu.sms.BuildConfig
 import com.vernu.sms.ui.theme.StatusColors
 import com.vernu.sms.ui.theme.TextbeeTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -314,28 +318,12 @@ private fun DuckPayHomeScreen(
 
         if (!hasDeviceKey) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Device Key Not Set", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Paste your dp_dev_* key from DuckPay web dashboard → Plan & Keys.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(onClick = onOpenSettings) {
-                            Text("Setup")
-                        }
-                    }
-                }
+                DuckPayLinkDeviceCard(
+                    settings = settings,
+                    onLinked = {
+                        pingStatus = "Device linked! Ready to forward payments."
+                    },
+                )
             }
         }
 
@@ -540,9 +528,21 @@ private fun DuckPaySettingsScreen(settings: DuckPaySettingsManager) {
         item {
             Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "Configure your DuckPay API server and scoped dp_dev_* device key.",
+                "Pair this device with a 6-character code or QR code from your DuckPay dashboard.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        item {
+            DuckPayLinkDeviceCard(
+                settings = settings,
+                onLinked = {
+                    apiBaseUrl = settings.apiBaseUrl
+                    deviceKey = settings.getDeviceKey()
+                    deviceId = settings.deviceId
+                    statusMessage = "Linked successfully!"
+                },
             )
         }
 
@@ -669,6 +669,166 @@ private fun DuckPaySettingsScreen(settings: DuckPaySettingsManager) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuckPayLinkDeviceCard(
+    settings: DuckPaySettingsManager,
+    onLinked: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var activeCode by remember { mutableStateOf<String?>(null) }
+    var pollToken by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    // Poll every ~3 seconds while a pairing code is active.
+    LaunchedEffect(pollToken) {
+        val token = pollToken ?: return@LaunchedEffect
+        while (true) {
+            when (val res = DuckPayPairingClient.pollCodePairing(settings.apiBaseUrl, token)) {
+                is PairingPollResult.Pending -> delay(res.pollIntervalSeconds * 1000L)
+                is PairingPollResult.Approved -> {
+                    settings.setDeviceKey(res.apiKey)
+                    settings.deviceId = res.deviceId
+                    settings.linkedDeviceName = res.deviceName
+                    settings.accountEmail = res.accountEmail
+                    settings.cloudSyncEnabled = true
+                    activeCode = null
+                    pollToken = null
+                    message = "Linked to ${res.accountEmail.ifBlank { res.deviceName }}"
+                    onLinked()
+                    break
+                }
+                is PairingPollResult.Stopped -> {
+                    activeCode = null
+                    pollToken = null
+                    message = res.message
+                    break
+                }
+            }
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Link Device", fontWeight = FontWeight.SemiBold)
+            Text(
+                if (settings.accountEmail.isNotBlank()) "Linked: ${settings.accountEmail}"
+                else "Get a 6-character code or scan the QR code from DuckPay web dashboard.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            activeCode?.let { code ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = code,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = "Enter this code in Dashboard → Add device",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        busy = true
+                        message = "Requesting pairing code..."
+                        scope.launch {
+                            DuckPayPairingClient.startCodePairing(settings.apiBaseUrl)
+                                .onSuccess {
+                                    activeCode = it.displayCode
+                                    pollToken = it.pollToken
+                                    message = "Waiting for approval in browser..."
+                                }
+                                .onFailure {
+                                    message = it.message ?: "Could not start pairing"
+                                }
+                            busy = false
+                        }
+                    },
+                ) {
+                    Text(if (activeCode != null) "New code" else "Get code")
+                }
+
+                OutlinedButton(
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val options = GmsBarcodeScannerOptions.Builder()
+                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                            .enableAutoZoom()
+                            .build()
+                        GmsBarcodeScanning.getClient(context, options)
+                            .startScan()
+                            .addOnSuccessListener { barcode ->
+                                val raw = barcode.rawValue.orEmpty()
+                                if (raw.isBlank()) {
+                                    message = "Empty QR code"
+                                    return@addOnSuccessListener
+                                }
+                                busy = true
+                                message = "Registering device..."
+                                scope.launch {
+                                    DuckPayPairingClient.registerWithQrPayload(raw, settings.apiBaseUrl)
+                                        .onSuccess { res ->
+                                            settings.apiBaseUrl = res.apiBaseUrl
+                                            settings.setDeviceKey(res.apiKey)
+                                            settings.deviceId = res.deviceId
+                                            settings.linkedDeviceName = res.deviceName
+                                            settings.cloudSyncEnabled = true
+                                            activeCode = null
+                                            pollToken = null
+                                            message = "Linked as ${res.deviceName}"
+                                            onLinked()
+                                        }
+                                        .onFailure {
+                                            message = it.message ?: "QR linking failed"
+                                        }
+                                    busy = false
+                                }
+                            }
+                            .addOnFailureListener {
+                                message = "QR scanner cancelled or unavailable"
+                            }
+                    },
+                ) {
+                    Text("Scan QR")
+                }
+            }
+
+            message?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -5,7 +5,7 @@ export const Brand = {
   apiUrl: 'https://api.duckpay.com',
   androidPackage: 'com.duckpay.app',
   licensePrefix: 'DP-LIVE-',
-  apiKeyPrefix: 'dp_live_sec_',
+  apiKeyPrefix: 'sk_live_',
   webhookHeaders: {
     event: 'X-DuckPay-Event',
     timestamp: 'X-DuckPay-Timestamp',

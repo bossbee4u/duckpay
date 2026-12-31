@@ -6,6 +6,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 import { parseBootstrapAdminEmails } from '../common/brand'
+import { LicenseTier } from '../licensing/licensing.constants'
 import { LicensingService } from '../licensing/licensing.service'
 import { PaymentsService } from '../payments/payments.service'
 import { User, UserDocument } from '../users/schemas/user.schema'
@@ -93,6 +94,50 @@ export class AdminService {
       email: user.email,
       name: user.name,
       role: user.role,
+    }
+  }
+
+  async assignUserPlan(
+    adminId: string,
+    params: { email: string; tier: LicenseTier; validityDays?: number | null },
+  ) {
+    const normalized = params.email?.trim().toLowerCase()
+    if (!normalized) {
+      throw new BadRequestException({ error: 'Email is required' })
+    }
+    const user = await this.userModel.findOne({ email: normalized })
+    if (!user) {
+      throw new NotFoundException({
+        error: 'No user account found with that email',
+        code: 'USER_NOT_FOUND',
+      })
+    }
+    if (params.tier === LicenseTier.FREE) {
+      const current = await this.licensingService.getEffectivePlan(user._id)
+      if (current.licenseKey) {
+        await this.licensingService.revokeLicense(
+          current.licenseKey,
+          'Downgraded to FREE by admin',
+        )
+      }
+      return { email: user.email, tier: LicenseTier.FREE }
+    }
+
+    const minted = await this.licensingService.mintLicense({
+      tier: params.tier,
+      validityDays: params.validityDays ?? 30,
+      createdBy: adminId,
+      note: `Direct plan assignment for ${user.email}`,
+    })
+    const activated = await this.licensingService.activateLicense(
+      user._id,
+      minted.licenseKey,
+    )
+    return {
+      email: user.email,
+      tier: activated.tier,
+      maxTerminals: activated.maxTerminals,
+      expiresAt: activated.expiresAt,
     }
   }
 }

@@ -63,7 +63,7 @@ export const searchEntries: SearchEntry[] = [
     group: 'API',
     icon: Webhook,
     description: 'Store API key and HMAC-signed payment.captured webhooks',
-    keywords: ['api', 'api key', 'store key', 'dp_live_sec', 'webhook', 'endpoint', 'callback', 'events', 'hmac', 'signature', 'url'],
+    keywords: ['api', 'api key', 'store key', 'sk_live', 'webhook', 'endpoint', 'callback', 'events', 'hmac', 'signature', 'url'],
   },
   {
     href: '/dashboard/account/billing',

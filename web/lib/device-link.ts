@@ -13,15 +13,15 @@ const LINK_DEVICE_PATH = Routes.linkDevice
 
 // Session storage only: the code never travels in an address, so a link can
 // never pass as a typed code.
-const TYPED_CODE_KEY = 'textbee.linkDevice.typedCode'
+const TYPED_CODE_KEY = 'duckpay.linkDevice.typedCode'
 
-export const BAD_CODE_TEXT = 'Check the code. It has 8 letters and numbers.'
+export const BAD_CODE_TEXT = 'Check the code. It has 6 letters and numbers.'
 export const CONFUSABLE_TEXT = 'Codes do not use the letters O, I or L.'
 export const LINK_REFUSED_TEXT = 'Type the code that the app shows. A link does not work here.'
 
 // The server's alphabet: no 0, O, 1, I or L, so no two characters look alike
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-export const CODE_LENGTH = 8
+export const CODE_LENGTH = 6
 const CONFUSABLE_LETTERS = 'OIL'
 
 // An address, not a typed code: a scheme, a path, the page name, or a
@@ -65,9 +65,9 @@ export function codeCharsFrom(input: string): {
   return { chars, droppedConfusable }
 }
 
-/** Code characters as shown in the field: the hyphen comes after the fourth. */
+/** Code characters as shown in the field: the hyphen comes after the third. */
 export function formatCodeChars(chars: string): string {
-  return chars.length >= 4 ? `${chars.slice(0, 4)}-${chars.slice(4)}` : chars
+  return chars.length >= 3 ? `${chars.slice(0, 3)}-${chars.slice(3)}` : chars
 }
 
 /** The code without the hyphen, or null when it is not 8 characters of the alphabet. */
@@ -80,9 +80,9 @@ export function normalizeCode(input: string | null | undefined): string | null {
     : null
 }
 
-/** "K7QX2M9P" as "K7QX-2M9P". */
+/** "K7Q2M9" as "K7Q-2M9". */
 export function displayCode(code: string): string {
-  return `${code.slice(0, 4)}-${code.slice(4)}`
+  return `${code.slice(0, 3)}-${code.slice(3)}`
 }
 
 /** Stores a code the user typed in the dashboard. False when the browser refuses. */
@@ -185,7 +185,7 @@ export function useIsFramed(): boolean | null {
 // the user picked by hand is kept with the server's choice of that moment.
 export type AddDeviceTab = 'code' | 'key'
 
-const TAB_KEY = 'textbee.addDevice.tab'
+const TAB_KEY = 'duckpay.addDevice.tab'
 
 /** The server's first tab. Anything but 'key', and no value at all, means 'code'. */
 export function serverTab(value: unknown): AddDeviceTab {

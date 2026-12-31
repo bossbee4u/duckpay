@@ -30,9 +30,9 @@ import {
   useDeviceLinkSettings,
   useDevices,
   useSetDefaultDevice,
-  useSubscription,
   type Device,
 } from '@/lib/api'
+import { useLicensingMe } from '@/lib/api/duckpay'
 import EmptyState from '@/components/shared/empty-state'
 import ErrorState from '@/components/shared/error-state'
 import RelativeTime from '@/components/shared/relative-time'
@@ -55,11 +55,6 @@ import {
 import { cn, formatDeviceName } from '@/lib/utils'
 import { SIGN_IN_KEY_SOURCE } from '@/lib/api/types'
 import AddDeviceDialog, { type AddDeviceHandle } from './add-device-dialog'
-import GenerateApiKey, {
-  type GenerateApiKeyHandle,
-} from '../api-keys/generate-api-key'
-import { SimNumbersDialog } from './sim-numbers-dialog'
-import { savedSimNumbers } from '@/lib/sim-slots'
 import {
   devicePresence,
   needsNewerAppForPresence,
@@ -151,7 +146,7 @@ function DisconnectedStatus({ device, signInOn }: { device: Device; signInOn: bo
   const date = shortDate(device.disconnectedAt)
   return (
     <HintPopover
-      hint={`Disconnected in the dashboard${date ? ` on ${date}` : ''}. This device cannot send or receive messages until you reconnect it.${signInOn ? '' : ' Reconnect it from the textbee app.'}`}
+      hint={`Disconnected in the dashboard${date ? ` on ${date}` : ''}. This device cannot forward payments until you reconnect it.${signInOn ? '' : ' Reconnect it from the DuckPay app.'}`}
       contentLabel='Status details'
       className={cn('text-warning', STATUS_CHIP, 'max-md:bg-warning/10')}
     >
@@ -171,16 +166,15 @@ const PRESENCE_DOT: Record<DevicePresence, string> = {
 
 // Tags sit on their own line under the name, so a long name is never cut.
 function DeviceTags({ device }: { device: Device }) {
-  const smsOff = reportsSmsPermissionOff(device)
   const outdated = isDeviceOutdated(device as DeviceVersionCandidate)
-  if (!device.isDefault && !smsOff && !outdated) return null
+  if (!device.isDefault && !outdated) return null
 
   return (
     <div
       className={cn(
         'mt-1 flex flex-wrap items-center gap-1 max-md:mt-0',
         // The Update chip is phone only, so without other tags the line is empty on desktop.
-        !device.isDefault && !smsOff && 'md:hidden'
+        !device.isDefault && 'md:hidden'
       )}
     >
       {device.isDefault && (
@@ -192,30 +186,20 @@ function DeviceTags({ device }: { device: Device }) {
                 variant='outline'
                 className='shrink-0 cursor-default border-primary/30 bg-primary/10 px-2 py-0 text-[11px] text-primary'
               >
-                Default
+                Primary
               </Badge>
             </TooltipTrigger>
             <TooltipContent>
               <p className='max-w-[220px]'>
-                Sends that do not specify a deviceId go out from this device.
+                Primary payment notification forwarder on your account.
               </p>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
       )}
-      {smsOff && (
-        <Badge
-          variant='outline'
-          className='shrink-0 border-destructive/30 bg-destructive/10 px-2 py-0 text-[11px] text-destructive'
-        >
-          SMS permission off
-        </Badge>
-      )}
       {outdated && (
         <a
           href={Routes.downloadAndroidApp}
-          target='_blank'
-          rel='noreferrer'
           aria-label={`Update app (${latestAppVersionLabel} available)`}
           className="relative shrink-0 rounded-full border border-warning/30 bg-warning/10 px-2 py-0 text-[11px] font-semibold leading-[18px] text-warning after:absolute after:-inset-x-2 after:-inset-y-1 after:content-[''] md:hidden"
         >
@@ -226,49 +210,18 @@ function DeviceTags({ device }: { device: Device }) {
   )
 }
 
-// Saved number labels, e.g. "SIM 1 +15555550123  SIM 2 +15555550177".
-function SimNumbersLine({ device }: { device: Device }) {
-  const numbers = savedSimNumbers(device.simNumbers)
-  if (numbers.length === 0) return null
-  return (
-    <p className='mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground'>
-      {numbers.map((n) => (
-        <span key={n.slotIndex}>
-          SIM {n.slotIndex + 1}{' '}
-          <span className='font-mono text-foreground/80'>{n.phoneNumber}</span>
-        </span>
-      ))}
-    </p>
-  )
-}
-
 // What to do about a revoked key. Desktop shows it in the text column;
 // phones show it across the card, just above Reconnect.
 function RevokedKeyNotice({
   device,
-  onCreateKey,
+  onReconnect,
   className,
 }: {
   device: Device
-  onCreateKey: () => void
+  onReconnect: () => void
   className?: string
 }) {
   if (disconnectedInDashboard(device) || device.apiKeyRevoked !== true) return null
-  if (connectedBySignIn(device)) {
-    return (
-      <div
-        className={cn(
-          'mt-2 rounded-md border border-destructive/30 bg-destructive/[0.07] px-2.5 py-1.5',
-          className
-        )}
-      >
-        <p className='flex min-w-0 items-start gap-1.5 text-xs text-destructive'>
-          <KeyRound aria-hidden className='mt-px h-3.5 w-3.5 shrink-0' />
-          <span>Disconnected. Open the app on the phone and tap Reconnect.</span>
-        </p>
-      </div>
-    )
-  }
   return (
     <div
       className={cn(
@@ -279,17 +232,15 @@ function RevokedKeyNotice({
       <p className='flex min-w-0 items-start gap-1.5 text-xs text-destructive'>
         <KeyRound aria-hidden className='mt-px h-3.5 w-3.5 shrink-0' />
         <span>
-          Create a new API key. Then open the textbee app on this phone, enter or
-          scan the new key and save it. If you no longer use this phone, delete
-          it.
+          Disconnected. Open DuckPay on this phone and reconnect using a pairing code or QR code.
         </span>
       </p>
       <button
         type='button'
-        onClick={onCreateKey}
+        onClick={onReconnect}
         className="relative shrink-0 rounded-sm text-xs font-medium text-primary underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        Create API key
+        Reconnect
       </button>
     </div>
   )
@@ -318,25 +269,22 @@ const errorMessage = (err: unknown) =>
 
 export default function DeviceList() {
   const addDeviceRef = useRef<AddDeviceHandle>(null)
-  const generateApiKeyRef = useRef<GenerateApiKeyHandle>(null)
   const [devicePendingDelete, setDevicePendingDelete] =
     useState<DeviceRow | null>(null)
-  const [simNumbersDeviceId, setSimNumbersDeviceId] = useState<string | null>(null)
   const { toast } = useToast()
   // Polled so online status and last seen stay current while the page is open.
   const { isPending, error, data: devices, refetch } = useDevices({
     refetchInterval: 60_000,
   })
 
-  const { data: currentSubscription } = useSubscription()
+  const { data: licensing } = useLicensingMe()
   // Reconnect uses the code from the app, so it shows while sign-in is on
-  const signInOn = useDeviceLinkSettings().data?.enabled === true
+  const signInOn = useDeviceLinkSettings().data?.enabled !== false
   const reconnect = (device: Device) =>
     addDeviceRef.current?.open({ id: device._id, name: formatDeviceName(device) })
-  const simNumbersDevice = devices?.find((d) => d._id === simNumbersDeviceId)
 
-  // -1 (or missing) means unlimited; only enabled devices count toward the limit
-  const deviceLimit = currentSubscription?.usage?.deviceLimit ?? -1
+  // Plan device limit from LicensingService
+  const deviceLimit = licensing?.plan?.limits.maxTerminals ?? 1
   const activeDeviceCount =
     devices?.filter((device) => device.enabled).length ?? 0
   const isDeviceLimitReached =
@@ -387,7 +335,6 @@ export default function DeviceList() {
   return (
     <>
       <AddDeviceDialog ref={addDeviceRef} />
-      <GenerateApiKey ref={generateApiKeyRef} showTrigger={false} />
       {/* Below md the shell is dropped: a compact header row sits above one
           bordered list surface. */}
       <Card className='min-w-0 max-w-full max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0'>
@@ -451,15 +398,8 @@ export default function DeviceList() {
                   )}
                 </p>
               </div>
-              {/* The dashboard has no /pricing route: this used to 404. */}
               <Button variant='outline' size='sm' asChild className='shrink-0'>
-                <Link
-                  href={`${Routes.landingPage}/pricing`}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                >
-                  Upgrade plan
-                </Link>
+                <Link href={Routes.pricing}>Upgrade plan</Link>
               </Button>
             </div>
           )}
@@ -596,7 +536,7 @@ export default function DeviceList() {
                           </span>
                           {connectedBySignIn(device) && !device.apiKeyRevoked && (
                             <HintPopover
-                              hint='Connected with Sign in with textbee. This device has its own key.'
+                              hint='Linked with DuckPay pairing code. This device has its own scoped credential.'
                               contentLabel='How this device is connected'
                               triggerLabel='How this device is connected'
                               className='text-muted-foreground'
@@ -667,10 +607,9 @@ export default function DeviceList() {
                           <Copy className='h-3 w-3' />
                         </Button>
                       </div>
-                      <SimNumbersLine device={device} />
                       <RevokedKeyNotice
                         device={device}
-                        onCreateKey={() => generateApiKeyRef.current?.open()}
+                        onReconnect={() => reconnect(device)}
                         className='max-md:hidden'
                       />
                       {isDeviceOutdated(device as DeviceVersionCandidate) && (
@@ -698,7 +637,7 @@ export default function DeviceList() {
                     {/* Same edges as Reconnect, which comes next */}
                     <RevokedKeyNotice
                       device={device}
-                      onCreateKey={() => generateApiKeyRef.current?.open()}
+                      onReconnect={() => reconnect(device)}
                       className='md:hidden max-md:order-last max-md:mr-2.5 max-md:mt-0 max-md:basis-full'
                     />
                     {signInOn &&
@@ -739,11 +678,6 @@ export default function DeviceList() {
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem
-                          onClick={() => setSimNumbersDeviceId(device._id)}
-                        >
-                          SIM numbers
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
                           className='text-destructive focus:text-destructive'
                           onClick={() =>
                             setDevicePendingDelete(device as DeviceRow)
@@ -761,14 +695,6 @@ export default function DeviceList() {
       </CardContent>
       </Card>
 
-      <SimNumbersDialog
-        device={simNumbersDevice}
-        open={Boolean(simNumbersDeviceId)}
-        onOpenChange={(open) => {
-          if (!open) setSimNumbersDeviceId(null)
-        }}
-      />
-
       <Dialog
         open={!!devicePendingDelete}
         onOpenChange={(open) => {
@@ -780,8 +706,8 @@ export default function DeviceList() {
             <DialogTitle>Remove this device?</DialogTitle>
             <DialogDescription>
               {devicePendingDelete
-                ? `This removes ${formatDeviceName(devicePendingDelete)} from your account. You will not be able to send or receive SMS through it until you register the app again.`
-                : 'This removes the device from your account. You will not be able to send or receive SMS through it until you register the app again.'}
+                ? `This removes ${formatDeviceName(devicePendingDelete)} from your account. It will stop forwarding payment notifications until you link it again.`
+                : 'This removes the device from your account. It will stop forwarding payment notifications until you link it again.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

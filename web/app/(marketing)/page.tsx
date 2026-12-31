@@ -36,7 +36,7 @@ const steps = [
     step: '01',
     title: 'Create your Store API Key',
     description:
-      'Generate a strictly read-only key (dp_live_sec_*) for your checkout backend. It can only verify payments — never ingest or manage devices.',
+      'Generate a strictly read-only key (sk_live_*) for your checkout backend. It can only verify payments — never ingest or manage devices.',
   },
   {
     step: '02',
@@ -95,33 +95,65 @@ const plans = [
   {
     name: 'Free',
     price: '$0',
-    period: '/month',
-    description: 'For testing and low-volume stores.',
+    period: 'No support',
+    description: 'For testing and trying out DuckPay.',
     highlight: false,
     items: [
       '1 linked Android device',
-      '50 captured transactions / month',
-      'Overflow saved safely as QUOTA_LOCKED',
-      'Read-only verify API (30 req/min)',
-      'Anti-Hijacking Guard included',
+      '40 transactions / month',
+      '5 req/min store verify API',
+      '6-digit code & QR device pairing',
+      'No support',
     ],
     cta: 'Start free',
     href: Routes.register,
   },
   {
+    name: 'Starter',
+    price: 'Starter',
+    period: 'Basic support',
+    description: 'For small stores getting started.',
+    highlight: false,
+    items: [
+      '1 linked Android device',
+      '160 transactions / month',
+      '15 req/min store verify API',
+      'HMAC-signed webhooks',
+      'Basic support',
+    ],
+    cta: 'Get Starter',
+    href: Routes.register,
+  },
+  {
     name: 'Pro',
-    price: 'License key',
-    period: 'DP-LIVE-*',
-    description: 'For growing merchants needing instant scale.',
+    price: 'Pro',
+    period: 'Most Popular',
+    description: 'For growing merchants needing more volume.',
     highlight: true,
     items: [
-      '3 to 10 linked Android devices',
-      'Unlimited captured transactions',
-      'Instant unlock of QUOTA_LOCKED records',
-      'High-rate verify API (300–600 req/min)',
-      'HMAC-signed webhooks & priority support',
+      '3 linked Android devices',
+      '400 transactions / month',
+      '50 req/min store verify API',
+      'HMAC-signed webhooks',
+      'Priority support',
     ],
-    cta: 'Activate Pro license',
+    cta: 'Get Pro',
+    href: Routes.register,
+  },
+  {
+    name: 'Enterprise',
+    price: 'Enterprise',
+    period: 'Priority support',
+    description: 'For high-volume multi-device operations.',
+    highlight: false,
+    items: [
+      '5 linked Android devices',
+      '1,000 transactions / month',
+      '100 req/min store verify API',
+      'HMAC-signed webhooks',
+      'Priority support',
+    ],
+    cta: 'Get Enterprise',
     href: Routes.register,
   },
 ]
@@ -259,14 +291,14 @@ export default function HomePage() {
           <div className='max-w-xl'>
             <p className='label-mono'>Pricing</p>
             <h2 className='mt-1 text-2xl font-semibold tracking-tight sm:text-3xl'>
-              Start free, upgrade with a license key
+              Simple plans activated directly on your account
             </h2>
             <p className='mt-2 text-sm text-muted-foreground'>
-              Transactions beyond the free monthly quota are never dropped —
-              they stay safely locked until you activate a Pro license.
+              No license keys required. Purchase a plan and it activates
+              instantly on your account.
             </p>
           </div>
-          <div className='mt-8 grid gap-6 md:grid-cols-2 lg:max-w-4xl'>
+          <div className='mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4'>
             {plans.map((plan) => (
               <div
                 key={plan.name}

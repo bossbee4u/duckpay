@@ -64,9 +64,9 @@ import {
 export const TEXT = {
   title: 'Connect a device',
   enterLine:
-    'Open the textbee app on your phone, tap Sign in with textbee, and enter the code it shows.',
+    'Open the DuckPay app on your phone, tap Link device, and enter the 6-character code it shows.',
   doneTitle: 'Device approved',
-  done: 'The device connects in a few seconds. If it does not, open the textbee app on the phone.',
+  done: 'The device connects in a few seconds. If it does not, open the DuckPay app on the phone.',
   alreadyTitle: 'Already approved',
   already: 'This device is being connected. You can close this page.',
   cancelledTitle: 'Request cancelled',
@@ -76,10 +76,10 @@ export const TEXT = {
   tooManyTitle: 'Too many tries',
   expiredTitle: 'Code expired',
   expired:
-    'Codes work for 10 minutes. Tap Sign in with textbee in the app to get a new one.',
-  offTitle: 'Sign-in not available',
-  notAvailable: 'Sign-in is not available right now. Use an API key instead.',
-  unreachableTitle: 'Could not reach textbee',
+    'Codes work for 10 minutes. Tap Link device in the DuckPay app to get a new one.',
+  offTitle: 'Pairing not available',
+  notAvailable: 'Pairing is not available right now.',
+  unreachableTitle: 'Could not reach DuckPay',
   failed: 'Check your internet connection and try again.',
   framed: 'Open this page in its own browser tab to connect a device.',
   approveTitle: 'Connect this device?',
@@ -87,8 +87,8 @@ export const TEXT = {
     'Only continue if you started this on a phone you have with you. If someone sent you this link or code, cancel.',
   linkNoCode: 'The link did not hold a valid code. Enter the code shown in the app.',
   typeCode:
-    'The phone and this browser seem to be on different networks, so the code is not filled in for you. Open the textbee app on the phone to see it.',
-  codeWhere: 'The code is on the textbee app screen.',
+    'The phone and this browser seem to be on different networks, so the code is not filled in for you. Open the DuckPay app on the phone to see it.',
+  codeWhere: 'The code is on the DuckPay app screen.',
   unverified:
     'Your email is not verified yet. You can connect the device now. Sending and receiving start after you verify.',
   turnOn: 'Turn this device on',

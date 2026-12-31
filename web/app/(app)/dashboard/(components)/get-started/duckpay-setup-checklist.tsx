@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -21,6 +22,9 @@ import {
 } from '@/components/ui/card'
 import { useDevices, useWebhooks } from '@/lib/api'
 import { useLicensingMe, usePaymentTransactions } from '@/lib/api/duckpay'
+import AddDeviceDialog, {
+  type AddDeviceHandle,
+} from '../devices/add-device-dialog'
 import { AgentSetupPromptCard } from './agent-setup-prompt'
 
 interface SetupStep {
@@ -29,12 +33,14 @@ interface SetupStep {
   description: string
   done: boolean
   optional?: boolean
-  href: string
+  href?: string
+  onAction?: () => void
   cta: string
   icon: typeof KeyRound
 }
 
 export default function DuckPaySetupChecklist() {
+  const addDeviceRef = useRef<AddDeviceHandle>(null)
   const { data: licensing } = useLicensingMe()
   const { data: devices } = useDevices()
   const { data: txs } = usePaymentTransactions({ limit: 1 })
@@ -65,9 +71,10 @@ export default function DuckPaySetupChecklist() {
       id: 'device',
       title: 'Link Your Android Device',
       description:
-        'Pair your phone via Device Link or device key to receive payments notifications.',
+        'Pair your phone using a 6-character code or QR code to capture payment notifications.',
       done: hasDevice,
-      href: '/dashboard/account/billing#device-keys',
+      href: hasDevice ? '/dashboard/usage' : undefined,
+      onAction: hasDevice ? undefined : () => addDeviceRef.current?.open(),
       cta: hasDevice ? 'Manage devices' : 'Link device',
       icon: Smartphone,
     },
@@ -99,6 +106,7 @@ export default function DuckPaySetupChecklist() {
 
   return (
     <div className='space-y-4'>
+      <AddDeviceDialog ref={addDeviceRef} />
       <Card>
         <CardHeader className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
           <div>
@@ -140,17 +148,30 @@ export default function DuckPaySetupChecklist() {
                     </p>
                   </div>
                 </div>
-                <Button
-                  asChild
-                  size='sm'
-                  variant={step.done ? 'outline' : 'default'}
-                  className='shrink-0'
-                >
-                  <Link href={step.href}>
+                {step.onAction ? (
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant={step.done ? 'outline' : 'default'}
+                    className='shrink-0'
+                    onClick={step.onAction}
+                  >
                     {step.cta}
                     <ArrowRight className='ml-1.5 h-3.5 w-3.5' />
-                  </Link>
-                </Button>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size='sm'
+                    variant={step.done ? 'outline' : 'default'}
+                    className='shrink-0'
+                  >
+                    <Link href={step.href ?? '/dashboard'}>
+                      {step.cta}
+                      <ArrowRight className='ml-1.5 h-3.5 w-3.5' />
+                    </Link>
+                  </Button>
+                )}
               </div>
             )
           })}

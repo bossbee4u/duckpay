@@ -47,7 +47,7 @@ export function buildAgentSetupPrompt({
 
 ### Environment Variables (never hardcode secrets)
 - \`DUCKPAY_API_BASE_URL=${base}\`
-- \`DUCKPAY_API_KEY=<read-only dp_live_sec_* key from /dashboard/api-key>\`${includeWebhook ? '\n- `DUCKPAY_WEBHOOK_SECRET=<signing secret from /dashboard/api-key>`' : ''}
+- \`DUCKPAY_API_KEY=<read-only sk_live_* key from /dashboard/api-key>\`${includeWebhook ? '\n- `DUCKPAY_WEBHOOK_SECRET=<signing secret from /dashboard/api-key>`' : ''}
 
 ### Strictly Read-Only Verification API
 ${Brand.name} stores captured Pakistani wallet/bank payment notifications (Easypaisa, JazzCash, SadaPay, NayaPay, HBL, MCB, Alfalah, Meezan). Verification is **read-only** — track used/claimed transaction IDs inside **this store's own database** to prevent double-spend.

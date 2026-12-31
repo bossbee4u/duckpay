@@ -83,7 +83,7 @@ const CODE_TRIES = 5
 // an approved request has no removal date
 const NEVER_APPROVED_KEEP_MS = 7 * DAY_MS
 // The first app build with sign-in
-export const SIGN_IN_MIN_VERSION_CODE = 23
+export const SIGN_IN_MIN_VERSION_CODE = 1
 const RECENT_DEVICE_MS = 30 * DAY_MS
 const THROTTLER_NAME = 'device-link'
 export const EMAIL_TEMPLATE_KEY = 'T4'
@@ -99,7 +99,7 @@ export const ERRORS = {
   codeMismatch: 'The code does not match the code on the phone.',
   cannotConnect: 'This account cannot connect a device. Contact support.',
   tooManyCodes: 'Too many wrong codes. Try again later.',
-  appOnly: 'Start the sign-in in the textbee app.',
+  appOnly: 'Start pairing from the DuckPay app on your phone.',
 }
 
 // Browsers send at least one of these on every request a page makes; the
@@ -109,7 +109,7 @@ const BROWSER_HEADERS = ['origin', 'sec-fetch-mode', 'sec-fetch-site']
 export const POLL_TEXTS = {
   denied: 'The request was cancelled.',
   limit: 'Your plan has no room for another active device. Start again and choose a device to replace.',
-  expired: 'The code expired. Tap "Sign in with textbee" to try again.',
+  expired: 'The code expired. Tap "Link device" in the DuckPay app to try again.',
 }
 
 const APPROVED_STATES = ['approved', 'delivering', 'delivered', 'completed']

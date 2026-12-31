@@ -6,7 +6,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 import { AuthGuard } from '../../auth/guards/auth.guard'
-import { BRAND_DEVICE_KEY_PREFIX } from '../../common/brand'
+import {
+  BRAND_API_KEY_PREFIX,
+  BRAND_DEVICE_KEY_PREFIX,
+} from '../../common/brand'
 import { MerchantKeyScope } from '../licensing.constants'
 import { LicensingService } from '../licensing.service'
 import { extractRawApiKey } from './merchant-api-key.guard'
@@ -25,6 +28,17 @@ export class DeviceIngestGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest()
     const rawKey = extractRawApiKey(request)
+
+    if (
+      rawKey &&
+      (rawKey.startsWith(BRAND_API_KEY_PREFIX) || rawKey.startsWith('dp_live_sec_'))
+    ) {
+      throw new ForbiddenException({
+        error:
+          'Read-only store API keys cannot ingest payments or send device heartbeats.',
+        code: 'KEY_SCOPE_FORBIDDEN',
+      })
+    }
 
     if (rawKey && rawKey.startsWith('dp_')) {
       const verified = await this.licensingService.verifyMerchantApiKey(rawKey)

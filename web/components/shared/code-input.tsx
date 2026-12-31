@@ -45,9 +45,9 @@ export const incompleteCodeButtonClass =
   'disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none'
 
 // The caret in the shown value after n code characters: past the hyphen
-// once there are four
+// once there are three
 function caretAfter(count: number, chars: string): number {
-  return count >= 4 && chars.length >= 4 ? count + 1 : count
+  return count >= 3 && chars.length >= 3 ? count + 1 : count
 }
 
 /**
@@ -66,7 +66,7 @@ const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(
       invalid = false,
       describedBy,
       readOnly = false,
-      placeholder = 'K7QX-2M9P',
+      placeholder = 'K7Q-2M9',
       className,
     },
     ref
@@ -117,7 +117,7 @@ const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(
     // The hyphen is not a character of the code: deleting it deletes the
     // code character before it
     const deleteBeforeHyphen = () =>
-      apply(chars.slice(0, 3) + chars.slice(4), 3, false)
+      apply(chars.slice(0, 2) + chars.slice(3), 2, false)
 
     // A raw value with the caret at rawCaret, as typing or pasting left it
     const applyRaw = (raw: string, rawCaret: number) => {
@@ -142,11 +142,11 @@ const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(
       const before = draft ?? shown
       const edit = announced.current
       announced.current = null
-      if (before[4] === '-' && raw === before.slice(0, 4) + before.slice(5)) {
+      if (before[3] === '-' && raw === before.slice(0, 3) + before.slice(4)) {
         setDraft(null)
         // Only the selected hyphen was cut or deleted: the code stays
         if (edit && (edit.ranged || edit.type === 'deleteByCut')) {
-          apply(chars, 4, false, 4)
+          apply(chars, 3, false, 3)
           return
         }
         // A Backspace the keyboard did not report as one, as many phone
@@ -190,9 +190,9 @@ const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(
           event.inputType === 'deleteContentForward' &&
           input.value[start] === '-'
         ) {
-          // The 5th character goes; the caret stays before the hyphen
+          // The 4th character goes; the caret stays before the hyphen
           event.preventDefault()
-          apply(chars.slice(0, 4) + chars.slice(5), 4, false, 4)
+          apply(chars.slice(0, 3) + chars.slice(4), 3, false, 3)
         }
       }
       input.addEventListener('beforeinput', onBeforeInput)
@@ -251,7 +251,7 @@ const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(
           autoCorrect='off'
           spellCheck={false}
           inputMode='text'
-          maxLength={9}
+          maxLength={7}
           aria-invalid={invalid}
           aria-describedby={described || undefined}
           data-clarity-mask='true'

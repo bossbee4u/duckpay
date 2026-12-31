@@ -78,13 +78,13 @@ describe('Scoped Key Guards (STORE_READ vs DEVICE_INGEST)', () => {
       }),
     }
     const guard = new MerchantApiKeyGuard(licensingService as any)
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 5; i++) {
       await expect(
-        guard.canActivate(makeCtx({ 'x-api-key': 'dp_live_sec_abc' }).ctx),
+        guard.canActivate(makeCtx({ 'x-api-key': 'sk_live_abc' }).ctx),
       ).resolves.toBe(true)
     }
     await expect(
-      guard.canActivate(makeCtx({ 'x-api-key': 'dp_live_sec_abc' }).ctx),
+      guard.canActivate(makeCtx({ 'x-api-key': 'sk_live_abc' }).ctx),
     ).rejects.toThrow(HttpException)
   })
 

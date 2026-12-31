@@ -44,6 +44,14 @@ class DuckPaySettingsManager(context: Context) {
         get() = prefs.getString(KEY_DEVICE_ID, defaultDeviceSlug()) ?: defaultDeviceSlug()
         set(value) = prefs.edit().putString(KEY_DEVICE_ID, value.trim()).apply()
 
+    var accountEmail: String
+        get() = prefs.getString(KEY_ACCOUNT_EMAIL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_ACCOUNT_EMAIL, value.trim()).apply()
+
+    var linkedDeviceName: String
+        get() = prefs.getString(KEY_LINKED_DEVICE_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LINKED_DEVICE_NAME, value.trim()).apply()
+
     var heartbeatIntervalMinutes: Int
         get() = prefs.getInt(KEY_HEARTBEAT_MINUTES, 15)
         set(value) = prefs.edit().putInt(KEY_HEARTBEAT_MINUTES, value).apply()
@@ -145,6 +153,8 @@ class DuckPaySettingsManager(context: Context) {
         private const val KEY_API_BASE_URL = "api_base_url"
         private const val KEY_DIRECT_WEBHOOK_URL = "direct_webhook_url"
         private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_ACCOUNT_EMAIL = "account_email"
+        private const val KEY_LINKED_DEVICE_NAME = "linked_device_name"
         private const val KEY_HEARTBEAT_MINUTES = "heartbeat_minutes"
         private const val KEY_SELECTED_PACKAGES = "selected_packages"
         private const val KEY_DEVICE_KEY_ENC = "device_key_enc"

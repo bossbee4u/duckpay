@@ -6,7 +6,7 @@ export const BRAND_ANDROID_PACKAGE = 'com.duckpay.app'
 export const BRAND_ANDROID_DEV_PACKAGE = 'com.duckpay.app.dev'
 
 export const BRAND_LICENSE_PREFIX = 'DP-LIVE-'
-export const BRAND_API_KEY_PREFIX = 'dp_live_sec_'
+export const BRAND_API_KEY_PREFIX = 'sk_live_'
 export const BRAND_DEVICE_KEY_PREFIX = 'dp_dev_'
 export const BRAND_USER_AGENT_PREFIX = 'DuckPay'
 

@@ -43,40 +43,47 @@ export interface TierLimits {
   readApiRequestsPerMinute: number
   hmacWebhooks: boolean
   prioritySupport: boolean
+  supportLevel: 'none' | 'basic' | 'priority'
+  popular?: boolean
 }
 
 export const TIER_DEFAULTS: Record<LicenseTier, TierLimits> = {
   [LicenseTier.FREE]: {
     tier: LicenseTier.FREE,
     maxTerminals: 1,
-    monthlyCapturedPayments: 50,
-    readApiRequestsPerMinute: 30,
+    monthlyCapturedPayments: 40,
+    readApiRequestsPerMinute: 5,
     hmacWebhooks: true,
     prioritySupport: false,
+    supportLevel: 'none',
   },
   [LicenseTier.STARTER]: {
     tier: LicenseTier.STARTER,
-    maxTerminals: 3,
-    monthlyCapturedPayments: null,
-    readApiRequestsPerMinute: 120,
+    maxTerminals: 1,
+    monthlyCapturedPayments: 160,
+    readApiRequestsPerMinute: 15,
     hmacWebhooks: true,
     prioritySupport: false,
+    supportLevel: 'basic',
   },
   [LicenseTier.PRO]: {
     tier: LicenseTier.PRO,
-    maxTerminals: 5,
-    monthlyCapturedPayments: null,
-    readApiRequestsPerMinute: 300,
+    maxTerminals: 3,
+    monthlyCapturedPayments: 400,
+    readApiRequestsPerMinute: 50,
     hmacWebhooks: true,
     prioritySupport: true,
+    supportLevel: 'priority',
+    popular: true,
   },
   [LicenseTier.ENTERPRISE]: {
     tier: LicenseTier.ENTERPRISE,
-    maxTerminals: 10,
-    monthlyCapturedPayments: null,
-    readApiRequestsPerMinute: 600,
+    maxTerminals: 5,
+    monthlyCapturedPayments: 1000,
+    readApiRequestsPerMinute: 100,
     hmacWebhooks: true,
     prioritySupport: true,
+    supportLevel: 'priority',
   },
 }
 

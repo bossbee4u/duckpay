@@ -103,22 +103,22 @@ describe('parseLinkHeaders', () => {
 })
 
 describe('codes and tokens', () => {
-  it('makes 8 characters from the alphabet without look-alike characters', () => {
+  it('makes 6 characters from the alphabet without look-alike characters', () => {
     for (let i = 0; i < 200; i++) {
       const code = newCode()
-      expect(code).toMatch(new RegExp(`^[${CODE_ALPHABET}]{8}$`))
+      expect(code).toMatch(new RegExp(`^[${CODE_ALPHABET}]{6}$`))
       expect(code).not.toMatch(/[01ILO]/)
     }
   })
 
   it('accepts a code with or without the hyphen, in any letter case', () => {
-    expect(normalizeCode('K7QX-2M9P')).toBe('K7QX2M9P')
-    expect(normalizeCode('k7qx2m9p')).toBe('K7QX2M9P')
-    expect(normalizeCode(' k7qx-2m9p ')).toBe('K7QX2M9P')
-    expect(displayCode('K7QX2M9P')).toBe('K7QX-2M9P')
+    expect(normalizeCode('K7Q-2M9')).toBe('K7Q2M9')
+    expect(normalizeCode('k7q2m9')).toBe('K7Q2M9')
+    expect(normalizeCode(' k7q-2m9 ')).toBe('K7Q2M9')
+    expect(displayCode('K7Q2M9')).toBe('K7Q-2M9')
   })
 
-  it.each(['K7QX-2M9', 'K7QX-2M9P1', 'K0QX-2M9P', 'abc', '', 5, null])(
+  it.each(['K7Q-2M', 'K7QX-2M9P', 'K0Q-2M9', 'abc', '', 5, null])(
     'refuses %p as a code',
     (value) => {
       expect(normalizeCode(value)).toBeUndefined()
@@ -158,9 +158,9 @@ describe('parseApproveBody', () => {
   })
 
   it('reads the typed code in any spelling', () => {
-    expect(parseApproveBody({ action: 'new', typedCode: 'k7qx-2m9p' })).toEqual({
+    expect(parseApproveBody({ action: 'new', typedCode: 'k7q-2m9' })).toEqual({
       action: 'new',
-      typedCode: 'K7QX2M9P',
+      typedCode: 'K7Q2M9',
     })
     // Kept as a value that never matches, so a bad typed code is a mismatch
     expect(parseApproveBody({ action: 'new', typedCode: 'abc' })).toEqual({

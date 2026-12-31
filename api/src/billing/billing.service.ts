@@ -11,9 +11,14 @@ import {
   BillingNotificationType,
 } from './billing-notifications.service'
 import {
+  LicenseStatus,
   LicenseTier,
   TIER_DEFAULTS,
 } from '../licensing/licensing.constants'
+import {
+  License,
+  LicenseDocument,
+} from '../licensing/schemas/license.schema'
 
 export const PAID_MONTHLY_LIMIT_MULTIPLIER = 1.1
 
@@ -42,7 +47,22 @@ export class BillingService {
     @InjectModel(Subscription.name)
     private readonly subscriptionModel: Model<SubscriptionDocument>,
     private readonly billingNotifications: BillingNotificationsService,
+    @InjectModel(License.name)
+    private readonly licenseModel?: Model<LicenseDocument>,
   ) {}
+
+  private async resolveActiveTier(uid: Types.ObjectId | null): Promise<LicenseTier> {
+    if (!uid || !this.licenseModel) return LicenseTier.FREE
+    const active = await this.licenseModel
+      .findOne({
+        claimedBy: uid,
+        status: LicenseStatus.ACTIVE,
+        $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+      })
+      .sort({ activatedAt: -1 })
+      .lean()
+    return (active?.tier as LicenseTier | undefined) ?? LicenseTier.FREE
+  }
 
   async getPlans() {
     const dbPlans = await this.planModel.find({ isActive: true }).lean()
@@ -87,18 +107,26 @@ export class BillingService {
       }
     }
 
+    const uid = Types.ObjectId.isValid(user?._id)
+      ? new Types.ObjectId(user._id)
+      : null
+    const tier = await this.resolveActiveTier(uid)
+    const defaults = TIER_DEFAULTS[tier] ?? TIER_DEFAULTS[LicenseTier.FREE]
+
     return {
       isActive: true,
       plan: {
-        name: 'free',
-        displayName: 'Free',
-        deviceLimit: TIER_DEFAULTS[LicenseTier.FREE].maxTerminals,
-        monthlyLimit: TIER_DEFAULTS[LicenseTier.FREE].monthlyCapturedPayments,
+        name: tier.toLowerCase(),
+        displayName: tier.charAt(0) + tier.slice(1).toLowerCase(),
+        deviceLimit: defaults.maxTerminals,
+        monthlyLimit: defaults.monthlyCapturedPayments ?? -1,
         webhookLimit: defaultWebhookLimit(),
       },
       usage: {
         processedSmsToday: 0,
         processedSmsThisMonth: 0,
+        deviceLimit: defaults.maxTerminals,
+        webhookLimit: defaultWebhookLimit(),
       },
     }
   }
@@ -112,16 +140,17 @@ export class BillingService {
           .lean()
       : null
 
+    const tier = await this.resolveActiveTier(uid)
+    const defaults = TIER_DEFAULTS[tier] ?? TIER_DEFAULTS[LicenseTier.FREE]
     const plan = (subscription?.plan as Plan | undefined) ?? null
     return {
       dailyLimit: plan?.dailyLimit ?? -1,
       monthlyLimit:
         plan?.monthlyLimit ??
-        TIER_DEFAULTS[LicenseTier.FREE].monthlyCapturedPayments ??
-        50,
+        defaults.monthlyCapturedPayments ??
+        -1,
       bulkSendLimit: plan?.bulkSendLimit ?? -1,
-      deviceLimit:
-        plan?.deviceLimit ?? TIER_DEFAULTS[LicenseTier.FREE].maxTerminals,
+      deviceLimit: plan?.deviceLimit ?? defaults.maxTerminals,
       webhookLimit: plan?.webhookLimit ?? defaultWebhookLimit(),
     }
   }

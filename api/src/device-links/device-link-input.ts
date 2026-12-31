@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes, randomInt } from 'crypto'
 import { safeText } from '../gateway/app-settings'
 
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-export const CODE_LENGTH = 8
+export const CODE_LENGTH = 6
 const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`)
 const OBJECT_ID = /^[0-9a-fA-F]{24}$/
 const PACKAGE_NAME = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/
@@ -129,7 +129,7 @@ export function normalizeCode(value: unknown): string | undefined {
 }
 
 export function displayCode(code: string): string {
-  return `${code.slice(0, 4)}-${code.slice(4)}`
+  return `${code.slice(0, 3)}-${code.slice(3)}`
 }
 
 export function newCode(): string {

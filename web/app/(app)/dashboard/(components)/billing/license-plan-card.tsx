@@ -28,8 +28,8 @@ export default function LicensePlanCard() {
           </Badge>
         </div>
         <CardDescription>
-          Free includes 1 device, 50 captured payments/month (extra payments are
-          stored safely as QUOTA_LOCKED), and 30 req/min read-only API calls.
+          Plans are activated directly on your account. Free includes 1 device,
+          40 transactions/month, and 5 req/min store API calls.
         </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-3 text-sm sm:grid-cols-3'>
@@ -42,13 +42,13 @@ export default function LicensePlanCard() {
         <div className='rounded-lg border bg-muted/40 p-3'>
           <p className='text-xs text-muted-foreground'>Captured / mo</p>
           <p className='mt-1 text-lg font-semibold tabular-nums'>
-            {plan?.limits.monthlyCapturedPayments ?? 'Unlimited'}
+            {plan?.limits.monthlyCapturedPayments ?? 40}
           </p>
         </div>
         <div className='rounded-lg border bg-muted/40 p-3'>
           <p className='text-xs text-muted-foreground'>Store API Limit</p>
           <p className='mt-1 text-lg font-semibold tabular-nums'>
-            {plan?.limits.readApiRequestsPerMinute ?? 30}
+            {plan?.limits.readApiRequestsPerMinute ?? 5}
             <span className='text-xs font-normal text-muted-foreground'>
               {' '}
               /min

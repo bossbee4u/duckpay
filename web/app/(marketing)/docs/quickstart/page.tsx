@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 }
 
 const verifySnippet = `curl -X GET "${Brand.apiUrl}/api/v1/payments/verify?transactionId=TX123456&amount=1500" \\
-  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY"`
+  -H "x-api-key: sk_live_YOUR_READ_ONLY_KEY"`
 
 const fallbackSnippet = `curl -X POST "${Brand.apiUrl}/api/v1/payments/verify" \\
   -H "Content-Type: application/json" \\
-  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY" \\
+  -H "x-api-key: sk_live_YOUR_READ_ONLY_KEY" \\
   -d '{
     "amount": 1500,
     "senderName": "Ali Khan",

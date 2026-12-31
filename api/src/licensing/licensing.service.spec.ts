@@ -23,7 +23,7 @@ describe('LicensingService', () => {
     expect(generateLicenseKey()).toMatch(/^DP-LIVE-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
 
     const storeKey = generateMerchantApiKey()
-    expect(storeKey).toMatch(/^dp_live_sec_[a-f0-9]{48}$/)
+    expect(storeKey).toMatch(/^sk_live_[a-f0-9]{48}$/)
     expect(hashMerchantApiKey(storeKey)).toHaveLength(64)
 
     const deviceKey = generateDeviceApiKey()
@@ -42,8 +42,8 @@ describe('LicensingService', () => {
 
     expect(plan.tier).toBe(LicenseTier.FREE)
     expect(plan.limits.maxTerminals).toBe(1)
-    expect(plan.limits.monthlyCapturedPayments).toBe(50)
-    expect(plan.limits.readApiRequestsPerMinute).toBe(30)
+    expect(plan.limits.monthlyCapturedPayments).toBe(40)
+    expect(plan.limits.readApiRequestsPerMinute).toBe(5)
     expect(plan.isPaid).toBe(false)
   })
 
@@ -122,6 +122,6 @@ describe('LicensingService', () => {
     expect(devRes.scope).toBe(MerchantKeyScope.DEVICE_INGEST)
     expect(devRes.deviceKey.startsWith('dp_dev_')).toBe(true)
     expect(createdDocs[1].keyHash).toBe(hashMerchantApiKey(devRes.deviceKey))
-    expect(TIER_DEFAULTS[LicenseTier.PRO].monthlyCapturedPayments).toBeNull()
+    expect(TIER_DEFAULTS[LicenseTier.PRO].monthlyCapturedPayments).toBe(400)
   })
 })

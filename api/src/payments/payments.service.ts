@@ -558,8 +558,10 @@ export class PaymentsService implements OnModuleInit {
     dto: PaymentHeartbeatDto,
   ) {
     const uid = new Types.ObjectId(userId)
+    const now = new Date()
     const update: Record<string, any> = {
-      lastHeartbeatAt: new Date(),
+      lastHeartbeat: now,
+      lastHeartbeatAt: now,
       ...(dto.batteryLevel !== undefined && { batteryLevel: dto.batteryLevel }),
       ...(dto.appVersionName && { appVersionName: dto.appVersionName }),
     }

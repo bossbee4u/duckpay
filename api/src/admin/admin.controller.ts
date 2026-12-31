@@ -111,6 +111,19 @@ export class AdminController {
     return this.adminService.revokeAdmin(dto.email, req.user._id)
   }
 
+  @Post('users/plan')
+  assignUserPlan(
+    @Req() req: any,
+    @Body()
+    body: {
+      email: string
+      tier: any
+      validityDays?: number | null
+    },
+  ) {
+    return this.adminService.assignUserPlan(req.user._id, body)
+  }
+
   // --- Parser Rules ---
 
   @Get('parser-rules')
