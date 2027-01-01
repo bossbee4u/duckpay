@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose'
 import { AuthModule } from '../auth/auth.module'
 import { LicensingModule } from '../licensing/licensing.module'
 import { PaymentsModule } from '../payments/payments.module'
+import { UsersModule } from '../users/users.module'
 import { WebhookModule } from '../webhook/webhook.module'
 import { CheckoutController } from './checkout.controller'
 import { CheckoutService } from './checkout.service'
@@ -23,6 +24,7 @@ import {
       { name: CheckoutSession.name, schema: CheckoutSessionSchema },
     ]),
     AuthModule,
+    UsersModule,
     LicensingModule,
     PaymentsModule,
     WebhookModule,
