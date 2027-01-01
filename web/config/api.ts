@@ -86,6 +86,14 @@ export const ApiEndpoints = {
     presets: () => '/payments/presets',
     testWebhook: () => '/payments/webhook/test',
   },
+  checkout: {
+    getConfig: () => '/checkout/config',
+    updateConfig: () => '/checkout/config',
+    createSession: () => '/checkout/sessions',
+    listSessions: (limit = 30) => `/checkout/sessions?limit=${limit}`,
+    getSession: (sessionId: string) =>
+      `/checkout/sessions/${encodeURIComponent(sessionId)}`,
+  },
   admin: {
     telemetry: () => '/admin/telemetry',
     licenses: () => '/admin/licenses',
@@ -111,5 +119,6 @@ export const ApiEndpoints = {
     syncDefaultRules: () => '/admin/parser-rules/sync-defaults',
     deleteParserRule: (provider: string) =>
       `/admin/parser-rules/${encodeURIComponent(provider)}`,
+    updateCheckoutFooter: () => '/admin/settings/checkout-footer',
   },
 }

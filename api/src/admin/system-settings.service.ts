@@ -4,6 +4,7 @@ import { Model } from 'mongoose'
 import { PLAN_CATALOG } from '../billing/plan-catalog'
 import {
   StoredAppUpdate,
+  StoredCheckoutFooter,
   StoredPaymentMethod,
   StoredPlanConfig,
   SystemSettings,
@@ -60,12 +61,20 @@ function defaultAppUpdate(): StoredAppUpdate {
   }
 }
 
+function defaultCheckoutFooter(): StoredCheckoutFooter {
+  return {
+    text: 'Powered by DuckPay · © DuckPay',
+    url: process.env.FRONTEND_URL?.trim() || 'https://duckpay-ten.vercel.app',
+  }
+}
+
 @Injectable()
 export class SystemSettingsService {
   private cache: {
     plans: StoredPlanConfig[]
     paymentMethods: StoredPaymentMethod[]
     appUpdate: StoredAppUpdate
+    checkoutFooter: StoredCheckoutFooter
     expiresAt: number
   } | null = null
 
@@ -80,6 +89,7 @@ export class SystemSettingsService {
         plans: this.cache.plans,
         paymentMethods: this.cache.paymentMethods,
         appUpdate: this.cache.appUpdate,
+        checkoutFooter: this.cache.checkoutFooter,
       }
     }
 
@@ -91,14 +101,18 @@ export class SystemSettingsService {
     const appUpdate = doc?.appUpdate?.versionCode
       ? { ...defaultAppUpdate(), ...doc.appUpdate }
       : defaultAppUpdate()
+    const checkoutFooter = doc?.checkoutFooter?.text
+      ? { ...defaultCheckoutFooter(), ...doc.checkoutFooter }
+      : defaultCheckoutFooter()
 
     this.cache = {
       plans,
       paymentMethods,
       appUpdate,
+      checkoutFooter,
       expiresAt: Date.now() + CACHE_TTL_MS,
     }
-    return { plans, paymentMethods, appUpdate }
+    return { plans, paymentMethods, appUpdate, checkoutFooter }
   }
 
   async updatePlans(plans: StoredPlanConfig[]) {
@@ -152,5 +166,26 @@ export class SystemSettingsService {
       .lean()
     this.cache = null
     return { appUpdate: updated?.appUpdate ?? cleaned }
+  }
+
+  async updateCheckoutFooter(input: Partial<StoredCheckoutFooter>) {
+    const defaults = defaultCheckoutFooter()
+    const text = (input.text ?? defaults.text).trim().slice(0, 160)
+    const rawUrl = (input.url ?? '').trim().slice(0, 300)
+    const url =
+      rawUrl && /^https?:\/\//i.test(rawUrl) ? rawUrl : ''
+    const cleaned: StoredCheckoutFooter = {
+      text: text || defaults.text,
+      url,
+    }
+    const updated = await this.model
+      .findOneAndUpdate(
+        { key: 'global' },
+        { $set: { checkoutFooter: cleaned } },
+        { upsert: true, new: true },
+      )
+      .lean()
+    this.cache = null
+    return { checkoutFooter: updated?.checkoutFooter ?? cleaned }
   }
 }

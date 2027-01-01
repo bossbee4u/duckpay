@@ -24,6 +24,7 @@ import { DeviceLinksModule } from './device-links/device-links.module'
 import { LicensingModule } from './licensing/licensing.module'
 import { PaymentsModule } from './payments/payments.module'
 import { AdminModule } from './admin/admin.module'
+import { CheckoutModule } from './checkout/checkout.module'
 
 @Module({
   imports: [
@@ -78,6 +79,7 @@ import { AdminModule } from './admin/admin.module'
     LicensingModule,
     PaymentsModule,
     AdminModule,
+    CheckoutModule,
   ],
   controllers: [],
   providers: [

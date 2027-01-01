@@ -1,6 +1,7 @@
 export enum WebhookEvent {
   PAYMENT_CAPTURED = 'payment.captured',
   PAYMENT_TEST = 'payment.test',
+  CHECKOUT_SESSION_COMPLETED = 'checkout.session.completed',
   MESSAGE_RECEIVED = 'MESSAGE_RECEIVED',
   MESSAGE_SENT = 'MESSAGE_SENT',
   MESSAGE_DELIVERED = 'MESSAGE_DELIVERED',

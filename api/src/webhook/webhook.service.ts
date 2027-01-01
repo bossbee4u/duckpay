@@ -664,7 +664,8 @@ export class WebhookService {
   }): Promise<number> {
     if (
       event !== WebhookEvent.PAYMENT_CAPTURED &&
-      event !== WebhookEvent.PAYMENT_TEST
+      event !== WebhookEvent.PAYMENT_TEST &&
+      event !== WebhookEvent.CHECKOUT_SESSION_COMPLETED
     ) {
       throw new HttpException('Invalid payment webhook event', HttpStatus.BAD_REQUEST)
     }

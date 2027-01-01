@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Shield,
+  Store,
   UserCircle,
   Wallet,
   type LucideIcon,
@@ -27,6 +28,12 @@ export const navItems: NavItem[] = [
     label: 'Payments',
     icon: Wallet,
     match: '/dashboard/payments',
+  },
+  {
+    href: '/dashboard/store-checkout',
+    label: 'Store Checkout',
+    icon: Store,
+    match: '/dashboard/store-checkout',
   },
   { href: '/dashboard/api-key', label: 'API Keys', icon: KeyRound },
   {

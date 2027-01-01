@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Shield,
+  Store,
   UserCircle,
   Wallet,
   type LucideIcon,
@@ -47,6 +48,14 @@ export const searchEntries: SearchEntry[] = [
     icon: Wallet,
     description: 'Captured wallet and bank transactions',
     keywords: ['payments', 'transactions', 'easypaisa', 'jazzcash', 'sadapay', 'nayapay', 'history', 'logs'],
+  },
+  {
+    href: '/dashboard/store-checkout',
+    label: 'Store Checkout',
+    group: 'Payments',
+    icon: Store,
+    description: 'Checkout branding, receiving wallets, and live preview',
+    keywords: ['checkout', 'store', 'branding', 'logo', 'wallets', 'payment links', 'preview'],
   },
   {
     href: '/dashboard/payments/api-guide',

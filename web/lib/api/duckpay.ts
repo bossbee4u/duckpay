@@ -172,6 +172,8 @@ export const duckpayKeys = {
   adminParserRules: ['duckpay', 'admin', 'parser-rules'] as const,
   adminUnparsed: (packageName?: string) =>
     ['duckpay', 'admin', 'parser-rules', 'unparsed', packageName ?? ''] as const,
+  checkoutConfig: ['duckpay', 'checkout', 'config'] as const,
+  checkoutSessions: ['duckpay', 'checkout', 'sessions'] as const,
 }
 
 // --- Licensing & Scoped Keys Hooks ---
@@ -573,6 +575,181 @@ export function useReparseTransactions() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['duckpay', 'admin', 'parser-rules'] })
       qc.invalidateQueries({ queryKey: duckpayKeys.adminTelemetry })
+    },
+  })
+}
+
+// --- Store Checkout Config Hooks ---
+
+export interface WalletMerchantFieldSpec {
+  key: 'accountTitle' | 'accountNumber' | 'iban'
+  label: string
+  placeholder: string
+  required: boolean
+}
+
+export interface WalletBuyerInputSpec {
+  key: 'transactionId' | 'senderName'
+  label: string
+  placeholder: string
+  helperText: string
+  required: boolean
+}
+
+export interface WalletTemplateItem {
+  provider: string
+  displayName: string
+  region: 'PK' | 'INTL'
+  category: 'MOBILE_WALLET' | 'BANK' | 'INTERNATIONAL'
+  defaultCurrency: string
+  merchantFields: WalletMerchantFieldSpec[]
+  buyerInputs: {
+    primary: WalletBuyerInputSpec
+    fallback: WalletBuyerInputSpec
+  }
+}
+
+export interface StoreCheckoutBranding {
+  storeName: string
+  logoUrl: string
+  email: string
+  whatsapp: string
+  phone: string
+}
+
+export interface StoreCheckoutConfirmation {
+  mode: 'DUCKPAY' | 'REDIRECT'
+  customUrl: string
+}
+
+export interface StoredMerchantWalletItem {
+  id: string
+  provider: string
+  label: string
+  currency: string
+  accountTitle: string
+  accountNumber: string
+  iban?: string
+  instructions?: string
+  enabled: boolean
+  sortOrder: number
+}
+
+export interface StoreCheckoutConfigData {
+  branding: StoreCheckoutBranding
+  confirmation: StoreCheckoutConfirmation
+  wallets: StoredMerchantWalletItem[]
+}
+
+export interface StoreCheckoutConfigResponse {
+  config: StoreCheckoutConfigData
+  walletTemplates: WalletTemplateItem[]
+  plan: {
+    tier: LicenseTier
+    isPaid: boolean
+  }
+  footer: {
+    show: boolean
+    text: string
+    url: string
+  }
+}
+
+export function useCheckoutConfig() {
+  return useQuery<StoreCheckoutConfigResponse>({
+    queryKey: duckpayKeys.checkoutConfig,
+    queryFn: async () => {
+      const { data } = await httpBrowserClient.get(
+        ApiEndpoints.checkout.getConfig(),
+      )
+      return data
+    },
+  })
+}
+
+export function useUpdateCheckoutConfig() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: Partial<StoreCheckoutConfigData>) => {
+      const { data } = await httpBrowserClient.put<StoreCheckoutConfigResponse>(
+        ApiEndpoints.checkout.updateConfig(),
+        payload,
+      )
+      return data
+    },
+    onSuccess: (data) => {
+      qc.setQueryData(duckpayKeys.checkoutConfig, data)
+    },
+  })
+}
+
+export function useUpdateCheckoutFooter() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: { text: string; url: string }) => {
+      const { data } = await httpBrowserClient.post(
+        ApiEndpoints.admin.updateCheckoutFooter(),
+        payload,
+      )
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-system-settings'] })
+      qc.invalidateQueries({ queryKey: duckpayKeys.checkoutConfig })
+    },
+  })
+}
+
+export interface CheckoutSessionItem {
+  sessionId: string
+  checkoutUrl: string
+  source: 'API' | 'PAYMENT_LINK'
+  status: 'PENDING' | 'PAID' | 'EXPIRED' | 'CANCELLED'
+  amount: number
+  currency: string
+  orderId: string | null
+  description: string | null
+  customerName: string | null
+  confirmationMode: 'DUCKPAY' | 'REDIRECT'
+  expiresAt: string
+  paidAt: string | null
+  matchedProvider: string | null
+  matchedTransactionId: string | null
+  matchedSenderName: string | null
+  createdAt: string | null
+}
+
+export function useCheckoutSessions(limit = 30) {
+  return useQuery<{ items: CheckoutSessionItem[] }>({
+    queryKey: duckpayKeys.checkoutSessions,
+    queryFn: async () => {
+      const { data } = await httpBrowserClient.get(
+        ApiEndpoints.checkout.listSessions(limit),
+      )
+      return data
+    },
+  })
+}
+
+export function useCreateCheckoutSession() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      amount: number
+      currency?: string
+      orderId?: string
+      description?: string
+      allowedWalletProviders?: string[]
+      expiresInMinutes?: number
+    }) => {
+      const { data } = await httpBrowserClient.post<CheckoutSessionItem>(
+        ApiEndpoints.checkout.createSession(),
+        payload,
+      )
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: duckpayKeys.checkoutSessions })
     },
   })
 }

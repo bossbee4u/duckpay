@@ -18,6 +18,7 @@ import AdminPlansPanel from './plans-panel'
 import AdminPaymentMethodsPanel from './payment-methods-panel'
 import AdminAppUpdatesPanel from './app-updates-panel'
 import AdminParserRulesPanel from './parser-rules-panel'
+import AdminSettingsPanel from './settings-panel'
 
 export default function AdminHubPage() {
   const { data: user, isLoading: userLoading } = useCurrentUser()
@@ -62,6 +63,7 @@ export default function AdminHubPage() {
           <TabsTrigger value='payments'>Payment Methods</TabsTrigger>
           <TabsTrigger value='updates'>App Updates</TabsTrigger>
           <TabsTrigger value='rules'>Parser Rules</TabsTrigger>
+          <TabsTrigger value='settings'>Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value='overview' className='space-y-4'>
@@ -135,6 +137,10 @@ export default function AdminHubPage() {
 
         <TabsContent value='rules' className='space-y-4'>
           <AdminParserRulesPanel enabled={isAdmin} />
+        </TabsContent>
+
+        <TabsContent value='settings' className='space-y-4'>
+          <AdminSettingsPanel enabled={isAdmin} />
         </TabsContent>
       </Tabs>
     </div>

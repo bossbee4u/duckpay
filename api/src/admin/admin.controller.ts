@@ -180,6 +180,11 @@ export class AdminController {
     return this.settingsService.updateAppUpdate(body)
   }
 
+  @Post('settings/checkout-footer')
+  updateCheckoutFooter(@Body() body: { text?: string; url?: string }) {
+    return this.settingsService.updateCheckoutFooter(body ?? {})
+  }
+
   // --- Parser Rules & Unparsed Inbox ---
 
   @Get('parser-rules')

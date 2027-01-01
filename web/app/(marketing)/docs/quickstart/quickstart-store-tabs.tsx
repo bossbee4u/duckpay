@@ -14,6 +14,36 @@ import {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || `${Brand.apiUrl}/api/v1`
 
+const HOSTED_CHECKOUT_SNIPPET = `// 1. Create a Hosted Checkout Session on your server (easiest — no checkout UI needed)
+const res = await fetch('${API_BASE}/checkout/sessions', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': \`Bearer \${process.env.DUCKPAY_API_KEY}\`, // starts with ${Brand.apiKeyPrefix}
+    'Idempotency-Key': \`order-\${orderId}\`,
+  },
+  body: JSON.stringify({
+    amount: orderTotal,          // e.g. 1500
+    currency: 'PKR',
+    orderId: String(orderId),
+    description: \`Order #\${orderId}\`,
+    metadata: { orderId: String(orderId) },
+    successUrl: \`https://yourstore.com/orders/\${orderId}/confirmed\`,
+  }),
+})
+
+const { sessionId, checkoutUrl } = await res.json()
+// Redirect buyer to checkoutUrl (e.g. https://.../pay/cs_...)
+
+// 2. Confirm paid status server-side on your thank-you page (never trust redirect alone)
+const statusRes = await fetch(\`${API_BASE}/checkout/sessions/\${sessionId}\`, {
+  headers: { 'Authorization': \`Bearer \${process.env.DUCKPAY_API_KEY}\` },
+})
+const session = await statusRes.json()
+if (session.status === 'PAID' && session.amount === orderTotal) {
+  await markOrderAsPaid(orderId, session.matchedTransactionId)
+}`
+
 const NODE_VERIFY_SNIPPET = `// 1. Check payment by Transaction ID + Amount (run this on your server)
 const res = await fetch('${API_BASE}/payments/verify', {
   method: 'POST',
@@ -295,14 +325,31 @@ export function QuickstartStoreTabs() {
             browser code).
           </p>
 
-          <Tabs defaultValue='node' className='mt-4'>
-            <TabsList>
+          <Tabs defaultValue='hosted' className='mt-4'>
+            <TabsList className='flex-wrap h-auto'>
+              <TabsTrigger value='hosted'>Hosted Checkout (Easiest)</TabsTrigger>
               <TabsTrigger value='node'>Node.js / Next.js</TabsTrigger>
               <TabsTrigger value='php'>PHP / Laravel</TabsTrigger>
               <TabsTrigger value='python'>Python</TabsTrigger>
               <TabsTrigger value='fallback'>Backup Match</TabsTrigger>
               <TabsTrigger value='response'>Reply Format</TabsTrigger>
             </TabsList>
+
+            <TabsContent value='hosted' className='mt-3 space-y-2'>
+              <p className='text-xs text-muted-foreground'>
+                Configure your receiving wallets once in{' '}
+                <strong className='font-medium text-foreground'>
+                  Dashboard → Store Checkout
+                </strong>
+                , then create a session from your server and redirect the buyer.
+                DuckPay handles wallet instructions, 30s auto-retry, and
+                double-spend protection automatically.
+              </p>
+              <CodeBlock
+                code={HOSTED_CHECKOUT_SNIPPET}
+                label='Hosted Checkout example'
+              />
+            </TabsContent>
 
             <TabsContent value='node' className='mt-3'>
               <CodeBlock code={NODE_VERIFY_SNIPPET} label='Node.js example' />
@@ -356,10 +403,15 @@ export function QuickstartStoreTabs() {
             Optional: get instant alerts sent to your store
           </h3>
           <p className='mt-1.5 text-sm text-muted-foreground'>
-            You do <strong>not</strong> need this to start — checking payments
-            when a customer submits their Transaction ID is enough for most
-            stores. If you also want {Brand.name} to notify your website the
-            moment money arrives on your phone, add your store&apos;s URL under{' '}
+            Subscribe to{' '}
+            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
+              checkout.session.completed
+            </code>{' '}
+            (for Hosted Checkout) or{' '}
+            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
+              payment.captured
+            </code>{' '}
+            (for custom checkout) under{' '}
             <strong className='font-medium text-foreground'>
               Dashboard → API Keys
             </strong>

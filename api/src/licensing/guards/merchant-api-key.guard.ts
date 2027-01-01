@@ -68,7 +68,7 @@ export class MerchantApiKeyGuard implements CanActivate {
     if (verified.scope !== MerchantKeyScope.STORE_READ) {
       throw new ForbiddenException({
         error:
-          'Device keys cannot access read-only store verification endpoints. Use a Store API Key (dp_live_sec_*).',
+          'Device keys cannot access store endpoints. Use a Store API Key (sk_live_*).',
         code: 'KEY_SCOPE_FORBIDDEN',
       })
     }

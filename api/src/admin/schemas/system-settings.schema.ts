@@ -35,6 +35,11 @@ export interface StoredAppUpdate {
   forceUpdate: boolean
 }
 
+export interface StoredCheckoutFooter {
+  text: string
+  url: string
+}
+
 @Schema({ collection: 'system_settings', timestamps: true })
 export class SystemSettings {
   @Prop({ required: true, unique: true, default: 'global' })
@@ -48,6 +53,9 @@ export class SystemSettings {
 
   @Prop({ type: Object, default: {} })
   appUpdate: StoredAppUpdate
+
+  @Prop({ type: Object, default: {} })
+  checkoutFooter: StoredCheckoutFooter
 }
 
 export const SystemSettingsSchema = SchemaFactory.createForClass(SystemSettings)

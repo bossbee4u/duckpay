@@ -8,7 +8,16 @@ Spec Reference: [`new-features.md`](./new-features.md)
 
 ## Overview
 
-We will build DuckPay Checkout in **3 focused phases** (plus optional Phase 4 enhancements), verifying API tests, TypeScript typechecks, and production builds after every phase before moving to the next.
+We will build DuckPay Checkout in **2 core phases** (plus future Phase 3 backlog), verifying API tests, TypeScript typechecks, and production builds after every phase before moving to the next.
+
+### Locked-In Decisions
+- **Single account per wallet provider** (max 1 configured account per provider per merchant).
+- **Dedicated Admin → Settings tab** inside `/dashboard/admin` for global platform settings (Checkout Copyright Footer + future global settings).
+- **Single-use Payment Links** with industry-standard expiry options (`1h`, `24h` default, `72h`, `7d`; API Checkout Sessions default `30 min`).
+- **Receipt page:** Single **Download Receipt** button exporting a crisp high-DPI **PNG** image (no Print button).
+- **Store API key (`sk_live_*`)** accepts both `x-api-key` and `Authorization: Bearer` headers, allowed on `GET /payments/verify`, `POST /checkout/sessions`, and `GET /checkout/sessions/:sessionId`, with `Idempotency-Key` and `metadata` echo-back support.
+- **`checkout.session.completed` webhook** included in Phase 2 alongside `payment.captured` and `payment.test`.
+- **Embed script (`/checkout.js`)** and **WooCommerce / Shopify plugins** deferred to future backlog.
 
 ---
 
@@ -75,9 +84,9 @@ We will build DuckPay Checkout in **3 focused phases** (plus optional Phase 4 en
 
 ### 1.2 Frontend (`web/`)
 
-1. **Admin Hub Copyright Footer Card**
-   - **`web/app/(app)/dashboard/admin/checkout-footer-card.tsx`**
-     - Simple card inside `/dashboard/admin` (Overview tab) to edit `checkoutFooter.text` and `checkoutFooter.url` with Save button + toast feedback.
+1. **Admin Hub Settings Tab (`/dashboard/admin`)**
+   - **`web/app/(app)/dashboard/admin/settings-panel.tsx`**
+     - Dedicated **Settings** tab inside `/dashboard/admin` to edit `checkoutFooter.text` and `checkoutFooter.url` (with live 1-line preview + Save button + toast feedback), plus room for future global platform settings.
    - Wire into `web/app/(app)/dashboard/admin/page.tsx`.
 2. **API Config & Hooks**
    - **`web/config/api.ts`**: Add `checkout.getConfig`, `checkout.updateConfig`, `admin.updateCheckoutFooter`.

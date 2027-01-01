@@ -2,6 +2,7 @@ export const OPEN_SEARCH_EVENT = 'textbee:open-search'
 
 export const WEBHOOK_EVENTS = {
   PAYMENT_CAPTURED: 'payment.captured',
+  CHECKOUT_SESSION_COMPLETED: 'checkout.session.completed',
   PAYMENT_TEST: 'payment.test',
   MESSAGE_RECEIVED: 'MESSAGE_RECEIVED',
 } as const

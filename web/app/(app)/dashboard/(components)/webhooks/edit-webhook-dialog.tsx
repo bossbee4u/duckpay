@@ -33,6 +33,7 @@ import { WebhookDeviceField } from './webhook-device-field'
 
 const PAYMENT_EVENTS = [
   WEBHOOK_EVENTS.PAYMENT_CAPTURED,
+  WEBHOOK_EVENTS.CHECKOUT_SESSION_COMPLETED,
   WEBHOOK_EVENTS.PAYMENT_TEST,
 ] as const
 
