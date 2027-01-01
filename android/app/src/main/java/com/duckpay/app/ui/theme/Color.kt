@@ -1,4 +1,4 @@
-package com.vernu.sms.ui.theme
+package com.duckpay.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

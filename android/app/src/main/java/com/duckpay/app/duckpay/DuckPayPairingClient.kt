@@ -1,7 +1,7 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import android.os.Build
-import com.vernu.sms.BuildConfig
+import com.duckpay.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType

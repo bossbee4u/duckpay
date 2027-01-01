@@ -1,4 +1,4 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 /**
  * Anti-hijacking guard and preset Pakistani wallet definitions.

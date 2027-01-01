@@ -1,21 +1,16 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Keep code readable for static security scanners while shrinking dead code & resources
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep Android entry points referenced from AndroidManifest.xml
+-keep class com.duckpay.app.duckpay.DuckPayApplication { *; }
+-keep class com.duckpay.app.duckpay.DuckPayMainActivity { *; }
+-keep class com.duckpay.app.duckpay.PaymentNotificationListener { *; }
+-keep class com.duckpay.app.duckpay.DuckPayForegroundService { *; }
+-keep class com.duckpay.app.duckpay.DuckPayBootReceiver { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep OkHttp / Play Services Code Scanner reflection targets
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.common.annotation.** { *; }

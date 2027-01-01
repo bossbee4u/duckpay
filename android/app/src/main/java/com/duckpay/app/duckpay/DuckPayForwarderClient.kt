@@ -1,4 +1,4 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

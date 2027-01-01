@@ -1,4 +1,4 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

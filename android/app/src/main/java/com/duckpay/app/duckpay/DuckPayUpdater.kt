@@ -1,9 +1,9 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.vernu.sms.BuildConfig
+import com.duckpay.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient

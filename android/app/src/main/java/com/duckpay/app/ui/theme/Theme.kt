@@ -1,4 +1,4 @@
-package com.vernu.sms.ui.theme
+package com.duckpay.app.ui.theme
 
 import android.app.Activity
 import android.os.Build

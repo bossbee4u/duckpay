@@ -1,4 +1,4 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import android.app.Application
 

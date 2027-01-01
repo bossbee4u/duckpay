@@ -1,4 +1,4 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import android.content.Context
 import kotlinx.coroutines.sync.Mutex

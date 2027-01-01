@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Theme.SMSGateway" parent="android:Theme.Material">
+    <style name="Theme.DuckPay" parent="android:Theme.Material">
         <!-- Primary brand color. -->
         <item name="android:colorPrimary">#C4620A</item>
         <item name="android:colorPrimaryDark">#A04405</item>
@@ -18,7 +18,7 @@
     </style>
     
     <!-- Theme without action bar -->
-    <style name="Theme.SMSGateway.NoActionBar" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.DuckPay.NoActionBar" parent="android:Theme.Material.NoActionBar">
         <!-- Primary brand color. -->
         <item name="android:colorPrimary">#C4620A</item>
         <item name="android:colorPrimaryDark">#A04405</item>

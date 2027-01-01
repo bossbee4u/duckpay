@@ -1,4 +1,4 @@
-package com.vernu.sms.duckpay
+package com.duckpay.app.duckpay
 
 import android.Manifest
 import android.content.ComponentName
@@ -31,8 +31,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -75,11 +75,11 @@ import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.vernu.sms.BuildConfig
-import com.vernu.sms.ui.theme.Orange700
-import com.vernu.sms.ui.theme.OrangeLight
-import com.vernu.sms.ui.theme.StatusColors
-import com.vernu.sms.ui.theme.TextbeeTheme
+import com.duckpay.app.BuildConfig
+import com.duckpay.app.ui.theme.Orange700
+import com.duckpay.app.ui.theme.OrangeLight
+import com.duckpay.app.ui.theme.StatusColors
+import com.duckpay.app.ui.theme.TextbeeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,7 +96,7 @@ import java.util.concurrent.TimeUnit
 
 private enum class DuckPayTab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
-    APPS("Apps", Icons.Default.Apps),
+    APPS("Apps", Icons.Default.List),
     SETTINGS("Settings", Icons.Default.Settings),
 }
 
