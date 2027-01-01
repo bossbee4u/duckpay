@@ -101,3 +101,15 @@ StoreCheckoutSessionSchema.index(
     partialFilterExpression: { idempotencyKey: { $type: 'string' } },
   },
 )
+// Auto-delete expired unpaid payment links via MongoDB TTL monitor while
+// keeping PAID payment links (and their receipts) intact.
+StoreCheckoutSessionSchema.index(
+  { expiresAt: 1 },
+  {
+    expireAfterSeconds: 0,
+    partialFilterExpression: {
+      source: 'PAYMENT_LINK',
+      status: { $in: ['PENDING', 'EXPIRED'] },
+    },
+  },
+)

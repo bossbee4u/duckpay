@@ -23,6 +23,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -381,33 +389,26 @@ export default function AdminParserRulesPanel({
         </CardContent>
       </Card>
 
-      {/* 2. Live Rule Builder & Tester */}
-      {showBuilder && (
-        <Card className='border-primary/40'>
-          <CardHeader className='flex flex-row items-start justify-between gap-2'>
-            <div>
-              <CardTitle className='text-base'>
-                Wallet Rule Builder &amp; Live Tester
-              </CardTitle>
-              <CardDescription>
-                Edit patterns below and test against a real notification before
-                saving. One pattern per line.
-              </CardDescription>
-            </div>
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() => setShowBuilder(false)}
-            >
-              Close
-            </Button>
-          </CardHeader>
-          <CardContent className='space-y-5'>
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+      {/* 2. Live Rule Builder & Tester Dialog / Mobile Bottom Sheet */}
+      <Dialog open={showBuilder} onOpenChange={setShowBuilder}>
+        <DialogContent className='gap-4 p-5 sm:max-w-2xl'>
+          <DialogHeader className='space-y-1'>
+            <DialogTitle className='text-base font-semibold'>
+              Wallet Rule Builder &amp; Live Tester
+            </DialogTitle>
+            <DialogDescription className='text-xs'>
+              Edit patterns below and test against a sample notification before
+              saving. One pattern per line.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className='space-y-4'>
+            <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
               <div className='space-y-1.5'>
-                <Label>Wallet ID (slug)</Label>
+                <Label className='text-xs'>Wallet ID</Label>
                 <Input
-                  placeholder='e.g. wise, ubl, meezan'
+                  placeholder='e.g. wise, ubl'
+                  className='h-9 text-sm'
                   value={form.provider}
                   onChange={(e) =>
                     setForm({ ...form, provider: e.target.value })
@@ -415,9 +416,10 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Display Name</Label>
+                <Label className='text-xs'>Display Name</Label>
                 <Input
                   placeholder='e.g. Wise'
+                  className='h-9 text-sm'
                   value={form.displayName}
                   onChange={(e) =>
                     setForm({ ...form, displayName: e.target.value })
@@ -425,17 +427,19 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Region</Label>
+                <Label className='text-xs'>Region</Label>
                 <Input
                   placeholder='PK or INTL'
+                  className='h-9 text-sm'
                   value={form.region}
                   onChange={(e) => setForm({ ...form, region: e.target.value })}
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Default Currency</Label>
+                <Label className='text-xs'>Currency</Label>
                 <Input
-                  placeholder='PKR, USD, EUR...'
+                  placeholder='PKR, USD...'
+                  className='h-9 font-mono text-xs uppercase'
                   value={form.defaultCurrency}
                   onChange={(e) =>
                     setForm({ ...form, defaultCurrency: e.target.value })
@@ -444,12 +448,12 @@ export default function AdminParserRulesPanel({
               </div>
             </div>
 
-            <div className='grid gap-4 sm:grid-cols-3'>
+            <div className='grid gap-3 sm:grid-cols-3'>
               <div className='space-y-1.5 sm:col-span-2'>
-                <Label>Primary Android Package Name</Label>
+                <Label className='text-xs'>Primary Android Package</Label>
                 <Input
                   placeholder='e.g. com.transferwise.android'
-                  className='font-mono text-xs'
+                  className='h-9 font-mono text-xs'
                   value={form.packageName}
                   onChange={(e) =>
                     setForm({ ...form, packageName: e.target.value })
@@ -457,9 +461,10 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Priority (0–1000)</Label>
+                <Label className='text-xs'>Priority (0–1000)</Label>
                 <Input
                   type='number'
+                  className='h-9 font-mono text-xs'
                   value={form.priority}
                   onChange={(e) =>
                     setForm({ ...form, priority: e.target.value })
@@ -468,9 +473,9 @@ export default function AdminParserRulesPanel({
               </div>
             </div>
 
-            <div className='grid gap-4 md:grid-cols-2'>
+            <div className='grid gap-3 md:grid-cols-2'>
               <div className='space-y-1.5'>
-                <Label>Amount Patterns (one per line)</Label>
+                <Label className='text-xs'>Amount Patterns</Label>
                 <Textarea
                   rows={3}
                   className='font-mono text-xs'
@@ -481,7 +486,7 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Transaction ID Patterns (one per line)</Label>
+                <Label className='text-xs'>Transaction ID Patterns</Label>
                 <Textarea
                   rows={3}
                   className='font-mono text-xs'
@@ -492,7 +497,7 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Sender Name Patterns (one per line)</Label>
+                <Label className='text-xs'>Sender Name Patterns</Label>
                 <Textarea
                   rows={3}
                   className='font-mono text-xs'
@@ -503,7 +508,7 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Extra Android Packages (optional, one per line)</Label>
+                <Label className='text-xs'>Extra Packages (optional)</Label>
                 <Textarea
                   rows={3}
                   className='font-mono text-xs'
@@ -515,7 +520,7 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Incoming Phrases (optional, one per line)</Label>
+                <Label className='text-xs'>Incoming Phrases (optional)</Label>
                 <Textarea
                   rows={2}
                   className='font-mono text-xs'
@@ -527,7 +532,7 @@ export default function AdminParserRulesPanel({
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label>Ignore Phrases (optional, one per line)</Label>
+                <Label className='text-xs'>Ignore Phrases (optional)</Label>
                 <Textarea
                   rows={2}
                   className='font-mono text-xs'
@@ -541,9 +546,9 @@ export default function AdminParserRulesPanel({
             </div>
 
             {/* Live Tester Box */}
-            <div className='space-y-3 rounded-lg border bg-muted/30 p-4'>
+            <div className='space-y-3 rounded-lg border bg-muted/30 p-3.5'>
               <div className='flex items-center justify-between gap-2'>
-                <p className='text-sm font-medium'>
+                <p className='text-xs font-medium'>
                   Test with a sample notification
                 </p>
                 <Button
@@ -557,15 +562,16 @@ export default function AdminParserRulesPanel({
                   {testRule.isPending ? 'Testing…' : 'Run Test'}
                 </Button>
               </div>
-              <div className='grid gap-3 sm:grid-cols-2'>
+              <div className='grid gap-2.5 sm:grid-cols-2'>
                 <Input
                   placeholder='App package name'
-                  className='font-mono text-xs'
+                  className='h-9 font-mono text-xs'
                   value={samplePackage}
                   onChange={(e) => setSamplePackage(e.target.value)}
                 />
                 <Input
                   placeholder='Notification title'
+                  className='h-9 text-sm'
                   value={sampleTitle}
                   onChange={(e) => setSampleTitle(e.target.value)}
                 />
@@ -573,12 +579,13 @@ export default function AdminParserRulesPanel({
               <Textarea
                 rows={2}
                 placeholder='Paste notification text here...'
+                className='text-xs'
                 value={sampleText}
                 onChange={(e) => setSampleText(e.target.value)}
               />
 
               {testRule.data && (
-                <div className='rounded-md border bg-card p-3 text-xs space-y-1.5'>
+                <div className='space-y-1.5 rounded-md border bg-card p-3 text-xs'>
                   <div className='flex flex-wrap items-center gap-2'>
                     {testRule.data.parsed.matchedByRule &&
                     testRule.data.isIncoming ? (
@@ -618,27 +625,29 @@ export default function AdminParserRulesPanel({
                 </div>
               )}
             </div>
+          </div>
 
-            <div className='flex flex-wrap justify-end gap-2'>
-              <Button
-                type='button'
-                variant='outline'
-                disabled={upsertRule.isPending}
-                onClick={() => handleSaveRule(false)}
-              >
-                Save Rule
-              </Button>
-              <Button
-                type='button'
-                disabled={upsertRule.isPending || reparse.isPending}
-                onClick={() => handleSaveRule(true)}
-              >
-                Save &amp; Re-parse Unmatched
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          <DialogFooter className='border-t border-border pt-4'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              disabled={upsertRule.isPending}
+              onClick={() => handleSaveRule(false)}
+            >
+              Save Rule
+            </Button>
+            <Button
+              type='button'
+              size='sm'
+              disabled={upsertRule.isPending || reparse.isPending}
+              onClick={() => handleSaveRule(true)}
+            >
+              Save &amp; Re-parse Unmatched
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 3. All Wallet Rules Table */}
       <Card>

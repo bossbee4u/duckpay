@@ -701,18 +701,21 @@ export default function DeviceList() {
           if (!open) setDevicePendingDelete(null)
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remove this device?</DialogTitle>
-            <DialogDescription>
+        <DialogContent className='gap-4 p-5 sm:max-w-[420px]'>
+          <DialogHeader className='space-y-1'>
+            <DialogTitle className='text-base font-semibold'>
+              Remove this device?
+            </DialogTitle>
+            <DialogDescription className='text-xs'>
               {devicePendingDelete
                 ? `This removes ${formatDeviceName(devicePendingDelete)} from your account. It will stop forwarding payment notifications until you link it again.`
                 : 'This removes the device from your account. It will stop forwarding payment notifications until you link it again.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className='border-t border-border pt-4'>
             <Button
               variant='outline'
+              size='sm'
               onClick={() => setDevicePendingDelete(null)}
               disabled={isDeletingDevice}
             >
@@ -720,6 +723,7 @@ export default function DeviceList() {
             </Button>
             <Button
               variant='destructive'
+              size='sm'
               onClick={() =>
                 devicePendingDelete &&
                 handleDeleteDevice(devicePendingDelete._id)
@@ -727,7 +731,7 @@ export default function DeviceList() {
               disabled={isDeletingDevice}
             >
               {isDeletingDevice ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
               ) : null}
               Remove
             </Button>

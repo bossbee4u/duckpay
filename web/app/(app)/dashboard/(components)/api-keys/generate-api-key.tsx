@@ -90,24 +90,34 @@ const GenerateApiKey = forwardRef<GenerateApiKeyHandle, GenerateApiKeyProps>(
           open={isConfirmGenerateKeyModalOpen}
           onOpenChange={setIsConfirmGenerateKeyModalOpen}
         >
-          <DialogContent className='sm:max-w-md'>
-            <DialogHeader>
-              <DialogTitle>Create new API Key</DialogTitle>
-              <DialogDescription>
+          <DialogContent className='gap-4 p-5 sm:max-w-[420px]'>
+            <DialogHeader className='space-y-1'>
+              <DialogTitle className='text-base font-semibold'>
+                Create new API Key
+              </DialogTitle>
+              <DialogDescription className='text-xs'>
                 By clicking generate, you will be able to view your API key.
                 Make sure to save it before closing the modal as you will not be
                 able to view it again.
               </DialogDescription>
             </DialogHeader>
-            <div className='flex flex-col space-y-4'>
+            <div className='flex justify-end gap-2 border-t border-border pt-4'>
               <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => setIsConfirmGenerateKeyModalOpen(false)}
+                disabled={isGeneratingApiKey}
+              >
+                Cancel
+              </Button>
+              <Button
+                size='sm'
                 onClick={() => generateApiKey()}
                 disabled={isGeneratingApiKey}
               >
                 {isGeneratingApiKey ? (
-                  <div className='flex justify-center items-center h-full'>
-                    <Spinner size='sm' className='text-primary-foreground' />
-                  </div>
+                  <Spinner size='sm' className='text-primary-foreground' />
                 ) : (
                   'Generate API Key'
                 )}

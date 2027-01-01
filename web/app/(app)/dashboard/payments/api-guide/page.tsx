@@ -1,8 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowLeft, Code2 } from 'lucide-react'
-import PageHeader from '@/components/shared/page-header'
+import { ArrowLeft } from 'lucide-react'
 import { CopyButton } from '@/components/shared/copy-button'
 import { Button } from '@/components/ui/button'
 import {
@@ -94,20 +93,29 @@ function SnippetCard({
 
 export default function PaymentsApiGuidePage() {
   return (
-    <div className='mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-8'>
-      <PageHeader
-        title='Store Connection Guide'
-        description='Check customer payments from your store server and optionally receive instant payment alerts.'
-        icon={Code2}
-        actions={
-          <Button asChild variant='outline' size='sm'>
+    <div className='flex-1 p-4 sm:p-6 md:p-8'>
+      <div className='max-w-4xl space-y-6'>
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+          <div className='space-y-0.5'>
+            <h2 className='text-xl font-medium tracking-tight md:text-2xl'>
+              Store Connection Guide
+            </h2>
+            <p className='text-sm text-muted-foreground'>
+              Verify payments from your server or use Hosted Checkout.
+            </p>
+          </div>
+          <Button
+            asChild
+            variant='outline'
+            size='sm'
+            className='self-start sm:self-auto'
+          >
             <Link href='/dashboard/payments'>
               <ArrowLeft className='mr-2 h-4 w-4' />
               Back to Payments
             </Link>
           </Button>
-        }
-      />
+        </div>
 
       <AgentSetupPromptCard />
 
@@ -141,6 +149,7 @@ x-api-key: ${Brand.apiKeyPrefix}... -> GET/POST /payments/verify, GET /payments/
         description={`If you turn on automatic store alerts, check ${Brand.webhookHeaders.signature} to make sure the alert genuinely came from ${Brand.name}.`}
         code={VERIFY_ALERT_NODE}
       />
+      </div>
     </div>
   )
 }

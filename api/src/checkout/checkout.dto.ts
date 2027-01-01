@@ -171,8 +171,9 @@ export class VerifyCheckoutSessionDto {
   @MaxLength(40)
   provider: string
 
+  @IsOptional()
   @IsIn(['transaction_id', 'sender_name'])
-  mode: 'transaction_id' | 'sender_name'
+  mode?: 'transaction_id' | 'sender_name'
 
   @IsOptional()
   @IsString()

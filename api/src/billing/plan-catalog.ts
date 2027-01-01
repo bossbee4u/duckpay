@@ -12,6 +12,7 @@ export interface PlanCatalogItem {
   apiRequestsPerMinute: number
   supportLabel: string
   hmacWebhooks: boolean
+  features?: string[]
 }
 
 export const PLAN_CATALOG: PlanCatalogItem[] = [
@@ -27,6 +28,13 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     apiRequestsPerMinute: TIER_DEFAULTS[LicenseTier.FREE].readApiRequestsPerMinute,
     supportLabel: 'No support',
     hmacWebhooks: true,
+    features: [
+      '1 linked Android device',
+      '40 transactions / month',
+      'Fast Pay links & hosted checkout',
+      '5 req/min verify API',
+      'No support',
+    ],
   },
   {
     tier: LicenseTier.STARTER,
@@ -40,6 +48,13 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     apiRequestsPerMinute: TIER_DEFAULTS[LicenseTier.STARTER].readApiRequestsPerMinute,
     supportLabel: 'Basic support',
     hmacWebhooks: true,
+    features: [
+      '1 linked Android device',
+      '160 transactions / month',
+      'No DuckPay branding on checkout',
+      '15 req/min verify API & webhooks',
+      'Basic support',
+    ],
   },
   {
     tier: LicenseTier.PRO,
@@ -53,6 +68,13 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     apiRequestsPerMinute: TIER_DEFAULTS[LicenseTier.PRO].readApiRequestsPerMinute,
     supportLabel: 'Priority support',
     hmacWebhooks: true,
+    features: [
+      '3 linked Android devices',
+      '400 transactions / month',
+      'No DuckPay branding on checkout',
+      '50 req/min verify API & webhooks',
+      'Priority support',
+    ],
   },
   {
     tier: LicenseTier.ENTERPRISE,
@@ -66,6 +88,13 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     apiRequestsPerMinute: TIER_DEFAULTS[LicenseTier.ENTERPRISE].readApiRequestsPerMinute,
     supportLabel: 'Priority support',
     hmacWebhooks: true,
+    features: [
+      '5 linked Android devices',
+      '1,000 transactions / month',
+      'No DuckPay branding on checkout',
+      '100 req/min verify API & webhooks',
+      'Priority support',
+    ],
   },
 ]
 

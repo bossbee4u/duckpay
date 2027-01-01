@@ -435,6 +435,17 @@ export class CheckoutService {
     const safeLimit = Math.min(100, Math.max(1, limit))
     const now = new Date()
 
+    // Immediately remove expired unpaid payment links rather than waiting for
+    // MongoDB's background 60s TTL sweep.
+    await this.sessionModel.deleteMany({
+      user: uid,
+      source: 'PAYMENT_LINK',
+      $or: [
+        { status: 'EXPIRED' },
+        { status: 'PENDING', expiresAt: { $lte: now } },
+      ],
+    })
+
     const docs = await this.sessionModel
       .find({ user: uid })
       .sort({ createdAt: -1 })
@@ -483,6 +494,17 @@ export class CheckoutService {
 
     const now = new Date()
     let status = doc.status
+    if (
+      doc.source === 'PAYMENT_LINK' &&
+      (status === 'EXPIRED' ||
+        (status === 'PENDING' && new Date(doc.expiresAt) <= now))
+    ) {
+      await this.sessionModel.deleteOne({ _id: doc._id })
+      throw new NotFoundException({
+        code: 'SESSION_NOT_FOUND',
+        message: 'This payment link has expired.',
+      })
+    }
     if (status === 'PENDING' && new Date(doc.expiresAt) <= now) {
       status = 'EXPIRED'
       await this.sessionModel.updateOne(
@@ -627,16 +649,10 @@ export class CheckoutService {
 
     const txId = dto.transactionId?.trim()
     const senderName = dto.senderName?.trim()
-    if (dto.mode === 'transaction_id' && !txId) {
+    if (!txId) {
       throw new BadRequestException({
         code: 'TRANSACTION_ID_REQUIRED',
         message: 'Please enter your Transaction ID.',
-      })
-    }
-    if (dto.mode === 'sender_name' && !senderName) {
-      throw new BadRequestException({
-        code: 'SENDER_NAME_REQUIRED',
-        message: 'Please enter the Sender Name from your wallet or bank.',
       })
     }
 
@@ -645,23 +661,24 @@ export class CheckoutService {
       { $inc: { verifyAttempts: 1 } },
     )
 
-    const createdAt = doc.createdAt ? new Date(doc.createdAt) : new Date(now.getTime() - 60 * 60 * 1000)
+    const createdAt = doc.createdAt
+      ? new Date(doc.createdAt)
+      : new Date(now.getTime() - 60 * 60 * 1000)
     const verifyRes = await this.paymentsService.verifyPaymentReadOnly(
       doc.user,
-      dto.mode === 'transaction_id'
-        ? {
-            amount: doc.amount,
-            provider,
-            transactionId: txId,
-          }
-        : {
-            amount: doc.amount,
-            provider,
-            senderName,
-            from: createdAt.toISOString(),
-            to: now.toISOString(),
-            windowMinutes: 60,
-          },
+      {
+        amount: doc.amount,
+        provider,
+        transactionId: txId,
+        ...(senderName
+          ? {
+              senderName,
+              from: createdAt.toISOString(),
+              to: now.toISOString(),
+              windowMinutes: 60,
+            }
+          : {}),
+      },
     )
 
     if (!verifyRes.verified || !verifyRes.transaction) {

@@ -1,11 +1,13 @@
 import { PropsWithChildren } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { getServerSession, type Session } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import { Brand } from '@/config/brand'
 import { Routes } from '@/config/routes'
 import Footer from '@/components/shared/footer'
+import MarketingAuthActions from '@/components/shared/marketing-auth-actions'
 import ThemeToggle from '@/components/shared/theme-toggle'
-import { Button } from '@/components/ui/button'
 
 const navLinks = [
   { label: 'Features', href: '/#features' },
@@ -15,7 +17,9 @@ const navLinks = [
   { label: 'Download', href: Routes.downloadAndroidApp },
 ]
 
-export default function MarketingLayout({ children }: PropsWithChildren) {
+export default async function MarketingLayout({ children }: PropsWithChildren) {
+  const session: Session | null = await getServerSession(authOptions as any)
+
   return (
     <div className='flex min-h-screen flex-col bg-background text-foreground'>
       <header className='sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur'>
@@ -50,12 +54,7 @@ export default function MarketingLayout({ children }: PropsWithChildren) {
 
           <div className='flex items-center gap-2'>
             <ThemeToggle />
-            <Button asChild variant='ghost' size='sm' className='hidden sm:inline-flex'>
-              <Link href={Routes.login}>Sign in</Link>
-            </Button>
-            <Button asChild size='sm'>
-              <Link href={Routes.register}>Start free</Link>
-            </Button>
+            <MarketingAuthActions session={session} />
           </div>
         </div>
       </header>

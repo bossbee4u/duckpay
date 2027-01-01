@@ -35,11 +35,13 @@ const saveErrorMessage = (err: unknown) => {
 export function SimNumbersDialog({ device, open, onOpenChange }: SimNumbersDialogProps) {
   return (
     <Dialog open={open && Boolean(device)} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[420px]'>
-        <DialogHeader>
-          <DialogTitle>SIM numbers</DialogTitle>
-          <DialogDescription>
-            Only a label for you. textbee does not check it.
+      <DialogContent className='gap-4 p-5 sm:max-w-[420px]'>
+        <DialogHeader className='space-y-1'>
+          <DialogTitle className='text-base font-semibold'>
+            SIM numbers
+          </DialogTitle>
+          <DialogDescription className='text-xs'>
+            Only a label for you. DuckPay does not check it.
           </DialogDescription>
         </DialogHeader>
         {/* Mounts on open, so the fields start from the saved numbers */}
@@ -92,10 +94,10 @@ function SimNumbersForm({ device, onDone }: { device: Device; onDone: () => void
         const fieldInvalid = normalizeSimNumber(texts[slot.slotIndex] ?? '') === null
         return (
           <div key={slot.slotIndex} className='space-y-1.5'>
-            <Label htmlFor={fieldId} className='flex items-baseline gap-1.5'>
+            <Label htmlFor={fieldId} className='flex items-baseline gap-1.5 text-xs'>
               SIM {slot.slotIndex + 1}
               {slot.carrier && (
-                <span className='text-xs font-normal text-muted-foreground'>
+                <span className='text-[11px] font-normal text-muted-foreground'>
                   {slot.carrier}
                 </span>
               )}
@@ -106,6 +108,7 @@ function SimNumbersForm({ device, onDone }: { device: Device; onDone: () => void
               inputMode='tel'
               autoComplete='off'
               placeholder='Phone number (optional)'
+              className='h-9 font-mono text-xs'
               value={texts[slot.slotIndex] ?? ''}
               onChange={(e) =>
                 setTexts((prev) => ({ ...prev, [slot.slotIndex]: e.target.value }))
@@ -128,12 +131,12 @@ function SimNumbersForm({ device, onDone }: { device: Device; onDone: () => void
         </p>
       )}
 
-      <DialogFooter className='gap-2 sm:gap-0'>
-        <Button type='button' variant='outline' onClick={onDone} disabled={isPending}>
+      <DialogFooter className='border-t border-border pt-4'>
+        <Button type='button' variant='outline' size='sm' onClick={onDone} disabled={isPending}>
           Cancel
         </Button>
-        <Button type='submit' disabled={invalid || isPending}>
-          {isPending && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+        <Button type='submit' size='sm' disabled={invalid || isPending}>
+          {isPending && <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />}
           Save
         </Button>
       </DialogFooter>

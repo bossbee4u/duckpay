@@ -4,22 +4,27 @@ const LABELS: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/dashboard/payments': 'Payments',
   '/dashboard/payments/api-guide': 'API Guide',
-  '/dashboard/store-checkout': 'Settings',
-  '/dashboard/api-key': 'API Keys',
+  '/dashboard/settings': 'Settings',
+  '/dashboard/settings/wallets': 'Wallets',
+  '/dashboard/settings/links': 'Fast Pay',
+  '/dashboard/settings/devices': 'Devices',
+  '/dashboard/settings/api-keys': 'API Keys',
+  '/dashboard/settings/webhooks': 'Webhooks',
   '/dashboard/usage': 'Usage',
   '/dashboard/checkout': 'Checkout',
   '/dashboard/support': 'Support',
-  '/dashboard/admin': 'Admin Hub',
+  '/dashboard/admin': 'Admin',
+  '/dashboard/admin/orders': 'Orders',
+  '/dashboard/admin/users': 'Users',
+  '/dashboard/admin/plans': 'Plans',
+  '/dashboard/admin/payment-methods': 'Payment Methods',
+  '/dashboard/admin/updates': 'App Updates',
+  '/dashboard/admin/rules': 'Parser Rules',
+  '/dashboard/admin/settings': 'Settings',
   '/dashboard/account': 'Account',
-  '/dashboard/account/billing': 'Plan & Keys',
-  '/dashboard/account/profile': 'Profile',
-  '/dashboard/account/security': 'Security',
-  '/dashboard/account/support': 'Support',
 }
 
-const LINK_TARGETS: Record<string, string> = {
-  '/dashboard/account': '/dashboard/account/billing',
-}
+const LINK_TARGETS: Record<string, string> = {}
 
 const titleCase = (segment: string) =>
   decodeURIComponent(segment)

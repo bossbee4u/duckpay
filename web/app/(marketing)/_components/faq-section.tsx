@@ -10,7 +10,7 @@ import {
 const FAQS = [
   {
     q: 'Which wallets and banks are supported?',
-    a: 'DuckPay ships with built-in rules for Easypaisa, JazzCash, SadaPay, NayaPay, HBL, MCB, Bank Alfalah, and Meezan Bank. You can also select any installed app on your Android device and add custom parser rules remotely.',
+    a: 'DuckPay ships with 24+ built-in global and local rules including Wise, Revolut, Payoneer, PayPal, Cash App, Venmo, GCash, Maya, bKash, Easypaisa, JazzCash, SadaPay, NayaPay, and major local banks. You can also select any installed app on your Android device and add custom parser rules remotely.',
   },
   {
     q: 'Does DuckPay charge a percentage fee per transaction?',
@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: 'How do I verify payments from my store?',
-    a: 'Use your read-only sk_live_* API key to call GET or POST /api/v1/payments/verify (matching exact TxID + amount or amount + sender + time window). You can also enable optional HMAC-signed payment.captured webhooks.',
+    a: 'Use zero-code Fast Pay links for WhatsApp/social sales, redirect buyers to Hosted Checkout, or call GET/POST /api/v1/payments/verify with your read-only sk_live_* API key. Optional HMAC-signed webhooks notify your server the instant a payment arrives.',
   },
   {
     q: 'Do plans require a license key?',

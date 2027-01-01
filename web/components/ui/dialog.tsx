@@ -37,15 +37,20 @@ const DialogContent = React.forwardRef<
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
-      // The explicit minmax(0,1fr) column is load bearing: an implicit grid
-      // track has a min-content floor, so a long URL or ID in any child pushed
-      // every child past the card's max-width instead of wrapping.
+      // Mobile (<640px): native-feeling bottom sheet anchored to bottom edge.
+      // Desktop (>=640px): centered modal dialog.
+      // The explicit minmax(0,1fr) column prevents long URLs/IDs from overflowing.
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg grid-cols-[minmax(0,1fr)] translate-x-[-50%] translate-y-[-50%] gap-4 border bg-card p-6 shadow-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 sm:rounded-xl",
-        className
+        "no-scrollbar fixed inset-x-0 bottom-0 top-auto z-50 grid max-h-[88dvh] w-full grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto rounded-t-2xl border-t bg-card px-4 pt-3 shadow-2xl duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 sm:inset-x-auto sm:bottom-auto sm:left-[50%] sm:top-[50%] sm:max-h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-xl sm:border sm:p-6",
+        className,
+        "max-sm:pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
       )}
       {...props}
     >
+      <div
+        aria-hidden='true'
+        className='mx-auto mb-1 h-1.5 w-10 rounded-full bg-border sm:hidden'
+      />
       {children}
       <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <Cross2Icon className="h-4 w-4" />
@@ -62,7 +67,7 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
+      "flex flex-col space-y-1.5 pr-6 text-left",
       className
     )}
     {...props}
@@ -76,7 +81,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
       className
     )}
     {...props}

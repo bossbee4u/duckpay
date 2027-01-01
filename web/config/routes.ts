@@ -17,5 +17,6 @@ export const Routes = {
   privacyPolicy: '/privacy-policy',
   refundPolicy: '/refund-policy',
   termsOfService: '/terms-of-service',
+  security: '/security',
   statusPage: `https://status.${Brand.domain}`,
 }

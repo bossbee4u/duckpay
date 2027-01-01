@@ -109,21 +109,21 @@ export default function DeleteAccountForm() {
           <AlertTriangle className='mr-2 h-4 w-4' />
           Delete Account
         </Button>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className='flex items-center gap-2'>
-              <AlertTriangle className='h-5 w-5 text-destructive' />
+        <DialogContent className='gap-4 p-5 sm:max-w-[460px]'>
+          <DialogHeader className='space-y-1'>
+            <DialogTitle className='flex items-center gap-2 text-base font-semibold'>
+              <AlertTriangle className='h-4 w-4 text-destructive' />
               Delete Account
             </DialogTitle>
             {/* Description holds prose only. The form controls used to live
                 inside it, and Radix points the dialog's aria-describedby here,
                 so opening the dialog read the labels, placeholders and all
                 back as one long description string. */}
-            <DialogDescription className='pt-4'>
-              <p className='mb-4'>
+            <DialogDescription className='pt-2 text-xs'>
+              <p className='mb-2'>
                 Are you sure you want to delete your account? This action:
               </p>
-              <ul className='list-disc list-inside space-y-2'>
+              <ul className='list-inside list-disc space-y-1'>
                 <li>Cannot be undone</li>
                 <li>Will permanently delete all your data</li>
                 <li>Will cancel all active subscriptions</li>
@@ -132,21 +132,24 @@ export default function DeleteAccountForm() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='deleteReason'>Reason for deletion</Label>
+          <div className='space-y-3'>
+            <div className='space-y-1.5'>
+              <Label htmlFor='deleteReason' className='text-xs'>
+                Reason for deletion
+              </Label>
               {/* htmlFor pointed at an id this field never had, so the label
                   was decorative and the textarea was announced unlabelled. */}
               <Textarea
                 id='deleteReason'
                 placeholder='Enter your reason for deletion'
+                className='min-h-[72px] text-sm'
                 value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
               />
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='deleteConfirmEmail'>
+            <div className='space-y-1.5'>
+              <Label htmlFor='deleteConfirmEmail' className='text-xs'>
                 Type your email address to confirm
               </Label>
               <Input
@@ -154,25 +157,26 @@ export default function DeleteAccountForm() {
                 type='email'
                 autoComplete='off'
                 placeholder='Enter your email address'
+                className='h-9 text-sm'
                 value={deleteConfirmEmail}
                 onChange={(e) => setDeleteConfirmEmail(e.target.value)}
               />
             </div>
 
-            <div className='space-y-2'>
+            <div className='space-y-1.5'>
               <div
                 ref={turnstileRef}
-                className='min-h-[65px] w-full flex justify-center'
+                className='flex min-h-[65px] w-full justify-center'
               />
               {turnstileError && (
-                <p role='alert' className='text-sm text-destructive'>
+                <p role='alert' className='text-xs text-destructive'>
                   {turnstileError}
                 </p>
               )}
             </div>
 
             {requestAccountDeletionError && (
-              <p role='alert' className='text-sm text-destructive'>
+              <p role='alert' className='text-xs text-destructive'>
                 {(requestAccountDeletionError as any).response?.data?.message ||
                   requestAccountDeletionError.message ||
                   'Failed to submit account deletion request'}
@@ -180,28 +184,30 @@ export default function DeleteAccountForm() {
             )}
 
             {isRequestAccountDeletionSuccess && (
-              <p role='status' className='text-sm text-success'>
+              <p role='status' className='text-xs text-success'>
                 Account deletion request submitted
               </p>
             )}
           </div>
 
-          <DialogFooter className='gap-2 sm:gap-0'>
+          <DialogFooter className='border-t border-border pt-4'>
             <Button
               variant='outline'
+              size='sm'
               onClick={() => setIsDeleteDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
               variant='destructive'
+              size='sm'
               onClick={handleDeleteAccount}
               disabled={isRequestingAccountDeletion || !deleteConfirmEmail}
             >
               {isRequestingAccountDeletion ? (
-                <Loader2 className='h-4 w-4 animate-spin mr-2' />
+                <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
               ) : (
-                <AlertTriangle className='h-4 w-4 mr-2' />
+                <AlertTriangle className='mr-1.5 h-3.5 w-3.5' />
               )}
               Delete Account
             </Button>

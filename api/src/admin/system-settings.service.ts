@@ -116,15 +116,21 @@ export class SystemSettingsService {
   }
 
   async updatePlans(plans: StoredPlanConfig[]) {
+    const cleaned = plans.map((p) => ({
+      ...p,
+      features: Array.isArray(p.features)
+        ? p.features.map((f) => String(f).trim()).filter(Boolean)
+        : undefined,
+    }))
     const updated = await this.model
       .findOneAndUpdate(
         { key: 'global' },
-        { $set: { plans } },
+        { $set: { plans: cleaned } },
         { upsert: true, new: true },
       )
       .lean()
     this.cache = null
-    return { plans: updated?.plans ?? plans }
+    return { plans: updated?.plans ?? cleaned }
   }
 
   async updatePaymentMethods(paymentMethods: StoredPaymentMethod[]) {

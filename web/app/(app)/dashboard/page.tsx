@@ -59,7 +59,7 @@ export default function DashboardPage() {
             size='sm'
             className='max-md:h-12 max-md:rounded-xl max-md:text-sm'
           >
-            <Link href='/dashboard/api-key'>
+            <Link href='/dashboard/settings/api-keys'>
               <KeyRound className='h-4 w-4' />
               API Keys
             </Link>

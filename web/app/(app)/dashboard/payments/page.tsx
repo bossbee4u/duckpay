@@ -8,9 +8,7 @@ import {
   Lock,
   RefreshCw,
   Search,
-  Wallet,
 } from 'lucide-react'
-import PageHeader from '@/components/shared/page-header'
 import { CopyButton } from '@/components/shared/copy-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -88,20 +86,23 @@ export default function PaymentsPage() {
   const totalPages = Math.max(1, Math.ceil(total / 20))
 
   return (
-    <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
-      <PageHeader
-        title='Payments'
-        description='Captured wallet and bank payment notifications from devices.'
-        icon={Wallet}
-        actions={
-          <Button asChild size='sm'>
-            <Link href='/dashboard/payments/api-guide'>
-              <Code2 className='mr-2 h-4 w-4' />
-              API Guide
-            </Link>
-          </Button>
-        }
-      />
+    <div className='flex-1 space-y-6 p-4 sm:p-6 md:p-8'>
+      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+        <div className='space-y-0.5'>
+          <h2 className='text-xl font-medium tracking-tight md:text-2xl'>
+            Payments
+          </h2>
+          <p className='text-sm text-muted-foreground'>
+            Captured wallet and bank notifications.
+          </p>
+        </div>
+        <Button asChild size='sm' className='self-start sm:self-auto'>
+          <Link href='/dashboard/payments/api-guide'>
+            <Code2 className='mr-2 h-4 w-4' />
+            API Guide
+          </Link>
+        </Button>
+      </div>
 
       {quotaLockedCount > 0 && (
         <Card className='mb-4 border-primary/40 bg-primary/5'>

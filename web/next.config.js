@@ -81,7 +81,17 @@ const nextConfig = {
       },
       {
         source: '/dashboard/webhooks',
-        destination: '/dashboard/api-key',
+        destination: '/dashboard/settings/webhooks',
+        permanent: false,
+      },
+      {
+        source: '/dashboard/api-key',
+        destination: '/dashboard/settings/api-keys',
+        permanent: false,
+      },
+      {
+        source: '/dashboard/store-checkout',
+        destination: '/dashboard/settings',
         permanent: false,
       },
     ]

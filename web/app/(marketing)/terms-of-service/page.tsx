@@ -1,74 +1,100 @@
 import type { Metadata } from 'next'
 import { Brand } from '@/config/brand'
+import { Routes } from '@/config/routes'
+import { LegalPageShell } from '../_components/legal-page-shell'
 
 export const metadata: Metadata = {
   title: `Terms of Service — ${Brand.name}`,
-  description: `Terms governing your use of the ${Brand.name} platform, API, and Android device app.`,
+  description: `Terms governing your use of the ${Brand.name} platform, Fast Pay links, API, and Android app.`,
 }
 
 export default function TermsOfServicePage() {
   return (
-    <div className='mx-auto max-w-3xl px-4 py-14 sm:px-6 lg:px-8'>
-      <p className='label-mono'>Legal</p>
-      <h1 className='mt-2 text-3xl font-semibold tracking-tight'>
-        Terms of Service
-      </h1>
-      <p className='mt-2 text-sm text-muted-foreground'>
-        Effective date: December 30, 2026
-      </p>
-
-      <div className='mt-8 space-y-6 text-sm leading-relaxed text-muted-foreground'>
-        <section>
-          <h2 className='text-base font-semibold text-foreground'>
-            1. Service Overview
-          </h2>
-          <p className='mt-2'>
-            {Brand.name} provides software tools that forward payment
-            notifications from your own Android device to your dashboard, API,
-            and optional webhooks. {Brand.name} is not a bank, wallet provider,
-            or payment processor and never holds merchant funds.
-          </p>
-        </section>
-
-        <section>
-          <h2 className='text-base font-semibold text-foreground'>
-            2. Merchant Responsibilities
-          </h2>
-          <p className='mt-2'>
-            You are responsible for securing your API keys, validating webhook
-            HMAC signatures, maintaining order deduplication in your own store
-            database, and using {Brand.name} only with accounts you are
-            authorized to operate.
-          </p>
-        </section>
-
-        <section>
-          <h2 className='text-base font-semibold text-foreground'>
-            3. Plans & License Keys
-          </h2>
-          <p className='mt-2'>
-            Free accounts include 1 device and 50 captured transactions per
-            month. Additional transactions are stored safely as QUOTA_LOCKED and
-            unlocked when a valid paid license key is activated.
-          </p>
-        </section>
-
-        <section>
-          <h2 className='text-base font-semibold text-foreground'>
-            4. Contact
-          </h2>
-          <p className='mt-2'>
-            Questions about these terms can be sent to{' '}
-            <a
-              href={`mailto:${Brand.supportEmail}`}
-              className='text-foreground underline'
-            >
-              {Brand.supportEmail}
-            </a>
-            .
-          </p>
-        </section>
-      </div>
-    </div>
+    <LegalPageShell
+      activeHref={Routes.termsOfService}
+      eyebrow='Legal'
+      title='Terms of Service'
+      summary={`The terms that govern your use of ${Brand.name}'s Android app, Fast Pay links, hosted checkout, and verification API.`}
+      updatedAt='January 1, 2027'
+      highlights={[
+        { label: 'Role', value: 'Verification software only' },
+        { label: 'Merchant Funds', value: '0% custody — paid directly to you' },
+        { label: 'Plan Billing', value: 'Direct account upgrades, no lock-in' },
+      ]}
+      sections={[
+        {
+          title: 'Software-Only Service',
+          body: (
+            <p>
+              {Brand.name} provides payment notification forwarding, Fast Pay
+              links, hosted checkout pages, and read-only verification APIs.{' '}
+              {Brand.name} is not a bank, wallet operator, money transmitter, or
+              payment processor and never holds, settles, or touches merchant or
+              buyer funds.
+            </p>
+          ),
+        },
+        {
+          title: 'Merchant Responsibilities',
+          body: (
+            <ul className='list-disc space-y-1.5 pl-5'>
+              <li>
+                Link only Android devices and wallet/bank accounts that you own
+                or are authorized to operate.
+              </li>
+              <li>
+                Keep your Store API keys ({Brand.apiKeyPrefix}*) strictly on
+                your backend server and verify HMAC signatures on webhook
+                endpoints.
+              </li>
+              <li>
+                Fulfill buyer orders, handle customer support, and resolve
+                disputes or refunds directly with your customers.
+              </li>
+            </ul>
+          ),
+        },
+        {
+          title: 'Plans, Quotas & Direct Activation',
+          body: (
+            <p>
+              Free accounts include 1 linked device and 40 captured transactions
+              per month, with {Brand.name} branding displayed on hosted checkout
+              footers. Transactions beyond your monthly limit are preserved
+              safely as{' '}
+              <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
+                QUOTA_LOCKED
+              </code>{' '}
+              and unlocked automatically when you upgrade to Starter, Pro, or
+              Enterprise. Paid plans are activated directly on your account and
+              remove {Brand.name} checkout branding.
+            </p>
+          ),
+        },
+        {
+          title: 'Acceptable Use',
+          body: (
+            <p>
+              You may not use {Brand.name} for fraudulent activity, unauthorized
+              interception of third-party notifications, or to bypass rate
+              limits and anti-replay protections. We reserve the right to
+              suspend accounts that violate these terms.
+            </p>
+          ),
+        },
+        {
+          title: 'Availability & Limitation of Liability',
+          body: (
+            <p>
+              Payment notification delivery depends on your Android device&apos;s
+              connectivity, battery settings, and third-party banking apps.{' '}
+              {Brand.name} is provided &quot;as is&quot; and is not liable for
+              delayed notifications, third-party bank outages, or indirect
+              business losses.
+            </p>
+          ),
+        },
+      ]}
+    />
   )
 }

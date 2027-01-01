@@ -877,10 +877,12 @@ export default function ApiKeys() {
 
         {/* Rename Dialog */}
         <Dialog open={isRenameDialogOpen} onOpenChange={setIsRenameDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Rename API Key</DialogTitle>
-              <DialogDescription>
+          <DialogContent className='gap-4 p-5 sm:max-w-[420px]'>
+            <DialogHeader className='space-y-1'>
+              <DialogTitle className='text-base font-semibold'>
+                Rename API Key
+              </DialogTitle>
+              <DialogDescription className='text-xs'>
                 Enter a new name for your API key.
               </DialogDescription>
             </DialogHeader>
@@ -888,16 +890,19 @@ export default function ApiKeys() {
               value={newKeyName}
               onChange={(e) => setNewKeyName(e.target.value)}
               placeholder='Enter new name'
+              className='h-9 text-sm'
             />
-            <DialogFooter>
+            <DialogFooter className='border-t border-border pt-4'>
               <Button
                 variant='outline'
+                size='sm'
                 onClick={() => setIsRenameDialogOpen(false)}
                 disabled={isRenamingApiKey}
               >
                 Cancel
               </Button>
               <Button
+                size='sm'
                 onClick={() =>
                   selectedKey &&
                   handleRenameApiKey(selectedKey._id, newKeyName.trim())
@@ -905,7 +910,7 @@ export default function ApiKeys() {
                 disabled={isRenamingApiKey || !newKeyName?.trim()}
               >
                 {isRenamingApiKey ? (
-                  <Loader2 className='h-4 w-4 animate-spin mr-2' />
+                  <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
                 ) : null}
                 Save
               </Button>

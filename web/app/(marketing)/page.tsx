@@ -30,13 +30,13 @@ import { FaqSection } from './_components/faq-section'
 export const metadata: Metadata = {
   title: `${Brand.name} — Turn your Android phone into a payment gateway`,
   description:
-    'Instant payment verification for Easypaisa, JazzCash, SadaPay, NayaPay, and Pakistani banks. Zero per-transaction fees, read-only API, and optional HMAC webhooks.',
+    'Instant payment verification for 24+ global and local wallets and banks — Wise, Revolut, Payoneer, PayPal, GCash, Easypaisa, JazzCash, and more. 0% per-transaction fees, Fast Pay links, and read-only API.',
 }
 
 const stats = [
-  { label: 'Wallets & Banks', value: '8+', sub: 'Built-in parser rules' },
+  { label: 'Wallets & Banks', value: '24+', sub: 'Global & local parser rules' },
   { label: 'Setup Time', value: '2 min', sub: '6-char code or QR pairing' },
-  { label: 'Per-Transaction Fee', value: '0%', sub: 'Payments go to you' },
+  { label: 'Per-Transaction Fee', value: '0%', sub: 'Payments go straight to you' },
   { label: 'Key Encryption', value: 'AES-256', sub: 'Android KeyStore + SHA-256' },
 ]
 
@@ -101,18 +101,18 @@ const steps = [
   {
     step: '03',
     time: '30 sec',
-    title: 'Create your API key',
+    title: 'Add wallets or API key',
     description:
-      'Generate a strictly read-only sk_live_* key in API Keys to verify payments from your checkout server.',
+      'Add your receiving wallets for zero-code Fast Pay links, or create a read-only sk_live_* API key for your store.',
     href: Routes.quickstart,
     cta: 'Read quick start →',
   },
   {
     step: '04',
     time: '30 sec',
-    title: 'Start verifying payments',
+    title: 'Accept verified payments',
     description:
-      'Query GET /payments/verify or subscribe to payment.captured webhooks for dual-side confirmation.',
+      'Share Fast Pay links, redirect to Hosted Checkout, or verify via API and signed webhooks automatically.',
     href: '/#pricing',
     cta: 'View plans →',
   },
@@ -123,25 +123,25 @@ const useCases = [
     icon: ShoppingBag,
     title: 'E-commerce Checkout',
     description:
-      'Confirm Easypaisa, JazzCash, SadaPay, and bank transfer orders automatically without manual screenshots.',
+      'Confirm wallet and bank transfer orders automatically across local and international apps without manual screenshots.',
   },
   {
     icon: Zap,
-    title: 'Digital Goods & SaaS',
+    title: 'Telegram Bots & Digital Goods',
     description:
-      'Unlock downloads, licenses, and account credits the instant a customer transfer arrives.',
+      'Generate checkout links on the fly and unlock downloads, licenses, or credits the instant a transfer arrives.',
   },
   {
     icon: Store,
-    title: 'Social & WhatsApp Shops',
+    title: 'WhatsApp & Social Shops',
     description:
-      'Manage incoming transfers across multiple shop phones from one unified web dashboard.',
+      'Share single-use Fast Pay links in chat — buyers verify their payment and get an instant PNG receipt.',
   },
   {
     icon: Smartphone,
     title: 'POS & Retail Counters',
     description:
-      'Verify wallet payments right at the counter without handing over your personal banking app.',
+      'Verify wallet and bank transfers right at the counter without handing over your personal banking app.',
   },
   {
     icon: KeyRound,
@@ -151,9 +151,9 @@ const useCases = [
   },
   {
     icon: Briefcase,
-    title: 'Freelancers & Invoices',
+    title: 'Freelancers & Global Invoices',
     description:
-      'Track incoming IBFT and wallet payments across HBL, MCB, Alfalah, and Meezan in one place.',
+      'Track and verify incoming transfers across Wise, Revolut, Payoneer, PayPal, and local banks in one place.',
   },
 ]
 
@@ -165,7 +165,7 @@ const comparison = [
   },
   {
     label: 'Monthly pricing',
-    duckpay: 'Flat PKR plans starting Free (40 tx/mo)',
+    duckpay: 'Flat transparent plans starting Free (40 tx/mo)',
     other: 'High merchant setup + rolling reserves',
   },
   {
@@ -180,15 +180,15 @@ const comparison = [
   },
   {
     label: 'Wallets supported',
-    duckpay: 'Easypaisa, JazzCash, SadaPay, NayaPay, HBL, MCB, Alfalah, Meezan',
-    other: 'Limited or separate integrations required',
+    duckpay: '24+ global & local apps (Wise, Revolut, Payoneer, GCash, Easypaisa, JazzCash & banks)',
+    other: 'Limited regions or separate integrations required',
   },
 ]
 
 const sampleFeed = [
-  { app: 'Easypaisa', tx: 'TID8842103', amount: 'Rs. 1,500', status: 'Sent' },
-  { app: 'JazzCash', tx: 'TID9920144', amount: 'Rs. 3,200', status: 'Sent' },
-  { app: 'SadaPay', tx: 'SP449120', amount: 'Rs. 850', status: 'Waiting' },
+  { app: 'Wise', tx: 'WS8842103', amount: '$120.00', status: 'Sent' },
+  { app: 'Revolut', tx: 'RV9920144', amount: '€45.00', status: 'Sent' },
+  { app: 'Easypaisa', tx: 'TID449120', amount: 'Rs. 1,500', status: 'Waiting' },
 ]
 
 export default function HomePage() {
@@ -200,7 +200,7 @@ export default function HomePage() {
           <div className='lg:col-span-7'>
             <div className='inline-flex items-center gap-2 rounded-full border border-border bg-shell px-3 py-1 text-xs text-muted-foreground'>
               <span className='h-1.5 w-1.5 rounded-full bg-primary' />
-              Instant payment verification for Pakistan
+              Instant payment verification — worldwide
             </div>
 
             <h1 className='mt-5 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[54px]'>
@@ -208,9 +208,9 @@ export default function HomePage() {
             </h1>
 
             <p className='mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg'>
-              No per-transaction fees, no merchant delays. Capture Easypaisa,
-              JazzCash, SadaPay, NayaPay, and bank alerts from your own phone
-              and verify orders with a simple read-only API.
+              No per-transaction fees, no merchant delays. Capture wallet and
+              bank alerts from your own phone — across 24+ global and local apps
+              — and verify orders with Fast Pay links or a simple read-only API.
             </p>
 
             <div className='mt-8 flex flex-wrap items-center gap-3'>
@@ -342,9 +342,9 @@ export default function HomePage() {
                 Real-time notification forwarding
               </h3>
               <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
-                Captures incoming Easypaisa, JazzCash, SadaPay, NayaPay, and
-                bank notifications directly via Android&apos;s Notification
-                Listener with zero SMS permissions.
+                Captures incoming transfers from Wise, Revolut, Payoneer,
+                PayPal, GCash, Easypaisa, JazzCash, and local banks directly via
+                Android&apos;s Notification Listener with zero SMS permissions.
               </p>
               <Link
                 href={Routes.downloadAndroidApp}

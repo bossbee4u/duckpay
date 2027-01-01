@@ -753,3 +753,24 @@ export function useCreateCheckoutSession() {
     },
   })
 }
+
+export interface AppVersionInfo {
+  versionCode: number
+  versionName: string
+  apkUrl: string
+  releaseNotes?: string
+  forceUpdate?: boolean
+}
+
+export function useAppVersion() {
+  return useQuery<AppVersionInfo>({
+    queryKey: ['duckpay', 'app-version'] as const,
+    queryFn: async () => {
+      const { data } = await httpBrowserClient.get<AppVersionInfo>(
+        '/payments/app-version',
+      )
+      return data
+    },
+    staleTime: 5 * 60_000,
+  })
+}

@@ -21,8 +21,7 @@ import { cn } from '@/lib/utils'
 
 export interface CheckoutViewVerifyPayload {
   provider: string
-  mode: 'transaction_id' | 'sender_name'
-  transactionId?: string
+  transactionId: string
   senderName?: string
 }
 
@@ -102,9 +101,6 @@ export function DuckPayCheckoutView({
   const [selectedProvider, setSelectedProvider] = useState<string>(
     enabledWallets[0]?.provider ?? '',
   )
-  const [mode, setMode] = useState<'transaction_id' | 'sender_name'>(
-    'transaction_id',
-  )
   const [txId, setTxId] = useState('')
   const [senderName, setSenderName] = useState('')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
@@ -151,21 +147,14 @@ export function DuckPayCheckoutView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (previewMode || !activeWallet || !onVerify || verifying) return
-    if (mode === 'transaction_id') {
-      if (!txId.trim()) return
-      onVerify({
-        provider: activeWallet.provider,
-        mode: 'transaction_id',
-        transactionId: txId.trim(),
-      })
-    } else {
-      if (!senderName.trim()) return
-      onVerify({
-        provider: activeWallet.provider,
-        mode: 'sender_name',
-        senderName: senderName.trim(),
-      })
-    }
+    const trimmedTxId = txId.trim()
+    if (!trimmedTxId) return
+    const trimmedSender = senderName.trim()
+    onVerify({
+      provider: activeWallet.provider,
+      transactionId: trimmedTxId,
+      ...(trimmedSender ? { senderName: trimmedSender } : {}),
+    })
   }
 
   const hasSupport =
@@ -308,63 +297,58 @@ export function DuckPayCheckoutView({
               </div>
             ) : null}
 
-            {/* Step 3: Predefined Buyer Verification Inputs */}
+            {/* Step 3: Buyer Verification Inputs */}
             {activeWallet ? (
               <form onSubmit={handleSubmit} className='space-y-3'>
                 <p className='text-xs font-medium text-muted-foreground'>
                   3. Confirm your payment
                 </p>
 
-                {mode === 'transaction_id' ? (
-                  <div className='space-y-1.5'>
-                    <Label
-                      htmlFor='duckpay-tx-id'
-                      className='text-xs font-medium'
-                    >
-                      {activeTemplate?.buyerInputs.primary.label ||
-                        'Transaction ID'}
-                    </Label>
-                    <Input
-                      id='duckpay-tx-id'
-                      value={txId}
-                      onChange={(e) => setTxId(e.target.value)}
-                      placeholder={
-                        activeTemplate?.buyerInputs.primary.placeholder ||
-                        'Enter Transaction ID'
-                      }
-                      disabled={verifying}
-                      className='font-mono text-sm'
-                    />
-                    <p className='text-[11px] text-muted-foreground'>
-                      {activeTemplate?.buyerInputs.primary.helperText ||
-                        'Found on your transfer receipt'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className='space-y-1.5'>
-                    <Label
-                      htmlFor='duckpay-sender-name'
-                      className='text-xs font-medium'
-                    >
-                      {activeTemplate?.buyerInputs.fallback.label ||
-                        'Sender Name'}
-                    </Label>
-                    <Input
-                      id='duckpay-sender-name'
-                      value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
-                      placeholder={
-                        activeTemplate?.buyerInputs.fallback.placeholder ||
-                        'Name on your wallet/bank account'
-                      }
-                      disabled={verifying}
-                    />
-                    <p className='text-[11px] text-muted-foreground'>
-                      {activeTemplate?.buyerInputs.fallback.helperText ||
-                        'Use if Transaction ID is unavailable'}
-                    </p>
-                  </div>
-                )}
+                <div className='space-y-1.5'>
+                  <Label
+                    htmlFor='duckpay-tx-id'
+                    className='text-xs font-medium'
+                  >
+                    {activeTemplate?.buyerInputs.primary.label ||
+                      'Transaction ID'}
+                  </Label>
+                  <Input
+                    id='duckpay-tx-id'
+                    required
+                    value={txId}
+                    onChange={(e) => setTxId(e.target.value)}
+                    placeholder={
+                      activeTemplate?.buyerInputs.primary.placeholder ||
+                      'Enter Transaction ID'
+                    }
+                    disabled={verifying}
+                    className='h-9 font-mono text-sm'
+                  />
+                </div>
+
+                <div className='space-y-1.5'>
+                  <Label
+                    htmlFor='duckpay-sender-name'
+                    className='text-xs font-medium'
+                  >
+                    {activeTemplate?.buyerInputs.fallback.label ||
+                      'Sender Name'}{' '}
+                    <span className='font-normal text-muted-foreground'>
+                      (optional)
+                    </span>
+                  </Label>
+                  <Input
+                    id='duckpay-sender-name'
+                    value={senderName}
+                    onChange={(e) => setSenderName(e.target.value)}
+                    placeholder={
+                      activeTemplate?.buyerInputs.fallback.placeholder ||
+                      'Name on your wallet/bank account'
+                    }
+                    disabled={verifying}
+                    className='h-9 text-sm'
+                  />
+                </div>
 
                 {statusMessage ? (
                   <div className='flex items-center justify-between gap-2 rounded-lg border border-border bg-shell px-3 py-2 text-xs text-foreground'>
@@ -390,13 +374,7 @@ export function DuckPayCheckoutView({
                 <Button
                   type='submit'
                   className='w-full'
-                  disabled={
-                    previewMode ||
-                    verifying ||
-                    (mode === 'transaction_id'
-                      ? !txId.trim()
-                      : !senderName.trim())
-                  }
+                  disabled={previewMode || verifying || !txId.trim()}
                 >
                   <ShieldCheck className='mr-2 h-4 w-4' />
                   {verifying
@@ -405,25 +383,6 @@ export function DuckPayCheckoutView({
                       ? 'Verify Payment (Preview)'
                       : 'Verify Payment'}
                 </Button>
-
-                <div className='text-center'>
-                  <button
-                    type='button'
-                    disabled={verifying}
-                    onClick={() =>
-                      setMode((prev) =>
-                        prev === 'transaction_id'
-                          ? 'sender_name'
-                          : 'transaction_id',
-                      )
-                    }
-                    className='text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
-                  >
-                    {mode === 'transaction_id'
-                      ? "Can't find Transaction ID? Verify with Sender Name"
-                      : 'Use Transaction ID instead'}
-                  </button>
-                </div>
               </form>
             ) : null}
           </>

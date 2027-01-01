@@ -1,7 +1,21 @@
 'use client'
 
 import { useState } from 'react'
-import { Bot, Check, Code2, Copy, ShoppingBag, Zap } from 'lucide-react'
+import Link from 'next/link'
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  Code2,
+  Copy,
+  Link2,
+  MessageCircle,
+  Send,
+  ShoppingBag,
+  Store,
+  Terminal,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Brand } from '@/config/brand'
@@ -10,32 +24,100 @@ import {
   buildAgentSetupPrompt,
   type AgentPresetId,
 } from '@/lib/duckpay-agent-prompt'
+import { cn } from '@/lib/utils'
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || `${Brand.apiUrl}/api/v1`
 
-const HOSTED_CHECKOUT_SNIPPET = `// 1. Create a Hosted Checkout Session on your server (easiest — no checkout UI needed)
+type PersonaId = 'whatsapp' | 'telegram' | 'custom' | 'wordpress' | 'shopify'
+
+const PERSONAS: ReadonlyArray<{
+  id: PersonaId
+  label: string
+  subtitle: string
+  icon: typeof MessageCircle
+  badge?: string
+  comingSoon?: boolean
+}> = [
+  {
+    id: 'whatsapp',
+    label: 'WhatsApp & Social',
+    subtitle: 'No-code Fast Pay links',
+    icon: MessageCircle,
+    badge: 'No code',
+  },
+  {
+    id: 'telegram',
+    label: 'Telegram Bots',
+    subtitle: 'Auto-deliver via bot',
+    icon: Send,
+  },
+  {
+    id: 'custom',
+    label: 'Custom Stores',
+    subtitle: 'Hosted checkout & API',
+    icon: Code2,
+  },
+  {
+    id: 'wordpress',
+    label: 'WordPress',
+    subtitle: 'WooCommerce plugin',
+    icon: Store,
+    comingSoon: true,
+  },
+  {
+    id: 'shopify',
+    label: 'Shopify',
+    subtitle: 'Shopify app',
+    icon: ShoppingBag,
+    comingSoon: true,
+  },
+]
+
+const TELEGRAM_BOT_SNIPPET = `// Send a DuckPay Fast Pay button in your Telegram bot
 const res = await fetch('${API_BASE}/checkout/sessions', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
-    'Authorization': \`Bearer \${process.env.DUCKPAY_API_KEY}\`, // starts with ${Brand.apiKeyPrefix}
+    'Authorization': \`Bearer \${process.env.DUCKPAY_API_KEY}\`,
+    'Idempotency-Key': \`tg-\${chatId}-\${orderId}\`,
+  },
+  body: JSON.stringify({
+    amount: 1500,
+    currency: 'PKR',
+    orderId: String(orderId),
+    metadata: { telegramChatId: String(chatId), productId },
+  }),
+})
+const { checkoutUrl } = await res.json()
+
+await bot.sendMessage(chatId, 'Tap below to pay and get instant delivery:', {
+  reply_markup: {
+    inline_keyboard: [[{ text: 'Pay Rs. 1,500', url: checkoutUrl }]],
+  },
+})
+
+// Then listen for the \`checkout.session.completed\` webhook to auto-deliver!`
+
+const HOSTED_CHECKOUT_SNIPPET = `// 1. Create a Hosted Checkout Session on your server
+const res = await fetch('${API_BASE}/checkout/sessions', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': \`Bearer \${process.env.DUCKPAY_API_KEY}\`,
     'Idempotency-Key': \`order-\${orderId}\`,
   },
   body: JSON.stringify({
-    amount: orderTotal,          // e.g. 1500
+    amount: orderTotal,
     currency: 'PKR',
     orderId: String(orderId),
-    description: \`Order #\${orderId}\`,
-    metadata: { orderId: String(orderId) },
     successUrl: \`https://yourstore.com/orders/\${orderId}/confirmed\`,
   }),
 })
-
 const { sessionId, checkoutUrl } = await res.json()
-// Redirect buyer to checkoutUrl (e.g. https://.../pay/cs_...)
+// Redirect buyer to checkoutUrl
 
-// 2. Confirm paid status server-side on your thank-you page (never trust redirect alone)
+// 2. Confirm paid status server-side
 const statusRes = await fetch(\`${API_BASE}/checkout/sessions/\${sessionId}\`, {
   headers: { 'Authorization': \`Bearer \${process.env.DUCKPAY_API_KEY}\` },
 })
@@ -44,28 +126,7 @@ if (session.status === 'PAID' && session.amount === orderTotal) {
   await markOrderAsPaid(orderId, session.matchedTransactionId)
 }`
 
-const NODE_VERIFY_SNIPPET = `// 1. Check payment by Transaction ID + Amount (run this on your server)
-const res = await fetch('${API_BASE}/payments/verify', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'x-api-key': process.env.DUCKPAY_API_KEY, // starts with ${Brand.apiKeyPrefix}
-  },
-  body: JSON.stringify({
-    transactionId: customerTxId, // e.g. "9876543210"
-    amount: orderTotal,          // e.g. 1500
-    provider: 'easypaisa',       // optional: easypaisa, jazzcash, sadapay, nayapay...
-  }),
-})
-
-const data = await res.json()
-
-if (data.verified) {
-  // Save data.transaction.txDocId on the order so this payment cannot be used twice
-  await markOrderAsPaid(orderId, data.transaction.txDocId)
-}`
-
-const FALLBACK_VERIFY_SNIPPET = `// Backup check: when the buyer's app shows a different Transaction ID
+const NODE_VERIFY_SNIPPET = `// Verify payment by Transaction ID + Amount on your server
 const res = await fetch('${API_BASE}/payments/verify', {
   method: 'POST',
   headers: {
@@ -73,33 +134,15 @@ const res = await fetch('${API_BASE}/payments/verify', {
     'x-api-key': process.env.DUCKPAY_API_KEY,
   },
   body: JSON.stringify({
-    amount: 1500,
-    senderName: 'Ali Khan',
-    date: new Date().toISOString(), // time of the order
-    windowMinutes: 60,              // look within 60 minutes
+    transactionId: customerTxId,
+    amount: orderTotal,
+    provider: 'easypaisa',
   }),
-})`
+})
 
-const PHP_VERIFY_SNIPPET = `<?php
-// Check payment from your PHP / Laravel backend
-$ch = curl_init('${API_BASE}/payments/verify');
-curl_setopt_array($ch, [
-  CURLOPT_POST => true,
-  CURLOPT_RETURNTRANSFER => true,
-  CURLOPT_HTTPHEADER => [
-    'Content-Type: application/json',
-    'x-api-key: ' . getenv('DUCKPAY_API_KEY'),
-  ],
-  CURLOPT_POSTFIELDS => json_encode([
-    'transactionId' => $customerTxId,
-    'amount' => $orderTotal,
-    'provider' => 'easypaisa',
-  ]),
-]);
-
-$data = json_decode(curl_exec($ch), true);
-if (!empty($data['verified'])) {
-  // Save $data['transaction']['txDocId'] on the order so it cannot be reused
+const data = await res.json()
+if (data.verified) {
+  await markOrderAsPaid(orderId, data.transaction.txDocId)
 }`
 
 const PYTHON_VERIFY_SNIPPET = `import os, requests
@@ -115,29 +158,30 @@ res = requests.post(
     timeout=10,
 )
 data = res.json()
-
 if data.get("verified"):
-    # Save data["transaction"]["txDocId"] on the order so it cannot be reused
     mark_order_as_paid(order_id, data["transaction"]["txDocId"])`
 
-const VERIFY_RESPONSE_SNIPPET = `{
-  "verified": true,
-  "readOnly": true,
-  "matchType": "exact_trx_id_amount",
-  "transaction": {
-    "txDocId": "easypaisa_9876543210",
-    "provider": "easypaisa",
-    "transactionId": "9876543210",
-    "amount": 1500,
-    "currency": "PKR",
-    "senderName": "Ali Khan",
-    "status": "PARSED",
-    "postedAt": "2026-12-30T17:00:35.208Z"
-  }
+const PHP_VERIFY_SNIPPET = `<?php
+$ch = curl_init('${API_BASE}/payments/verify');
+curl_setopt_array($ch, [
+  CURLOPT_POST => true,
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => [
+    'Content-Type: application/json',
+    'x-api-key: ' . getenv('DUCKPAY_API_KEY'),
+  ],
+  CURLOPT_POSTFIELDS => json_encode([
+    'transactionId' => $customerTxId,
+    'amount' => $orderTotal,
+    'provider' => 'easypaisa',
+  ]),
+]);
+$data = json_decode(curl_exec($ch), true);
+if (!empty($data['verified'])) {
+  mark_order_paid($orderId, $data['transaction']['txDocId']);
 }`
 
-const INSTANT_ALERT_SNIPPET = `// Optional: receive instant payment alerts at your store URL
-import crypto from 'node:crypto'
+const WEBHOOK_SNIPPET = `import crypto from 'node:crypto'
 
 export function isFromDuckPay(rawBody, signatureHeader, secret) {
   if (!signatureHeader) return false
@@ -147,8 +191,6 @@ export function isFromDuckPay(rawBody, signatureHeader, secret) {
   const timestamp = Number(parts.t)
   const given = String(parts.v1 || '')
   if (!Number.isFinite(timestamp) || !given) return false
-
-  // Reject old requests (older than 5 minutes)
   if (Math.abs(Date.now() / 1000 - timestamp) > 300) return false
 
   const expected = crypto
@@ -162,13 +204,64 @@ export function isFromDuckPay(rawBody, signatureHeader, secret) {
   )
 }`
 
-function CodeBlock({
-  code,
-  label,
-}: {
-  code: string
-  label: string
-}) {
+function AgentToolIcon({ id, className }: { id: AgentPresetId; className?: string }) {
+  switch (id) {
+    case 'antigravity':
+      return (
+        <svg viewBox='0 0 24 24' fill='none' className={className} aria-hidden>
+          <path
+            d='M12 3.5L4.5 19.5h3.2l1.6-3.6h5.4l1.6 3.6h3.2L12 3.5zm-1.5 9.6L12 9.4l1.5 3.7h-3z'
+            fill='currentColor'
+          />
+          <circle cx='18.5' cy='6' r='2' fill='currentColor' />
+        </svg>
+      )
+    case 'cursor':
+      return (
+        <svg viewBox='0 0 24 24' fill='none' className={className} aria-hidden>
+          <path
+            d='M12 2.5L20.5 7.4v9.2L12 21.5l-8.5-4.9V7.4L12 2.5z'
+            stroke='currentColor'
+            strokeWidth='1.75'
+            strokeLinejoin='round'
+          />
+          <path
+            d='M12 2.5v19M20.5 7.4L12 12.2 3.5 7.4'
+            stroke='currentColor'
+            strokeWidth='1.5'
+            strokeLinejoin='round'
+          />
+        </svg>
+      )
+    case 'claude-code':
+      return (
+        <svg viewBox='0 0 24 24' fill='none' className={className} aria-hidden>
+          <path
+            d='M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4'
+            stroke='currentColor'
+            strokeWidth='2'
+            strokeLinecap='round'
+          />
+        </svg>
+      )
+    case 'codex':
+      return (
+        <svg viewBox='0 0 24 24' fill='none' className={className} aria-hidden>
+          <path
+            d='M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5.5l-3 13'
+            stroke='currentColor'
+            strokeWidth='1.85'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+        </svg>
+      )
+    default:
+      return <Terminal className={className} aria-hidden />
+  }
+}
+
+function CodeBlock({ code, label }: { code: string; label: string }) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = async () => {
@@ -211,10 +304,11 @@ function CodeBlock({
 }
 
 export function QuickstartStoreTabs() {
+  const [persona, setPersona] = useState<PersonaId>('whatsapp')
   const [agent, setAgent] = useState<AgentPresetId>('antigravity')
   const [copiedPrompt, setCopiedPrompt] = useState(false)
 
-  const prompt = buildAgentSetupPrompt({ agent, includeWebhook: false })
+  const prompt = buildAgentSetupPrompt({ agent, includeWebhook: true })
 
   const handleCopyPrompt = async () => {
     try {
@@ -227,252 +321,358 @@ export function QuickstartStoreTabs() {
   }
 
   return (
-    <Tabs defaultValue='ai' className='w-full'>
-      <TabsList className='grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4'>
-        <TabsTrigger value='ai' className='gap-1.5 py-2 text-xs sm:text-sm'>
-          <Bot className='h-3.5 w-3.5' />
-          AI Helper (Easiest)
-        </TabsTrigger>
-        <TabsTrigger value='code' className='gap-1.5 py-2 text-xs sm:text-sm'>
-          <Code2 className='h-3.5 w-3.5' />
-          Custom Website
-        </TabsTrigger>
-        <TabsTrigger value='alerts' className='gap-1.5 py-2 text-xs sm:text-sm'>
-          <Zap className='h-3.5 w-3.5' />
-          Auto Alerts
-        </TabsTrigger>
-        <TabsTrigger value='platforms' className='gap-1.5 py-2 text-xs sm:text-sm'>
-          <ShoppingBag className='h-3.5 w-3.5' />
-          Shopify / WP
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent value='ai' className='mt-5 space-y-4'>
-        <div className='rounded-xl border border-border bg-card p-5 sm:p-6'>
-          <h3 className='text-base font-semibold'>
-            Let your AI coding tool set up your store for you
-          </h3>
-          <p className='mt-1.5 text-sm text-muted-foreground'>
-            If you build your store with Cursor, Antigravity, Claude Code, or
-            Codex, copy the prompt below and paste it into your project. It
-            will add the checkout instructions, the Transaction ID box, and the
-            automatic payment check for you.
-          </p>
-
-          <div className='mt-4 flex flex-wrap items-center justify-between gap-3'>
-            <div className='flex flex-wrap gap-1.5'>
-              {AGENT_PRESETS.map((preset) => (
-                <Button
-                  key={preset.id}
-                  type='button'
-                  size='sm'
-                  variant={agent === preset.id ? 'default' : 'outline'}
-                  onClick={() => setAgent(preset.id)}
-                  className='h-8 text-xs'
+    <div className='space-y-6'>
+      {/* Persona Picker */}
+      <div
+        className='grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5'
+        role='tablist'
+        aria-label='Choose your store type'
+      >
+        {PERSONAS.map((item) => {
+          const Icon = item.icon
+          const selected = persona === item.id
+          return (
+            <button
+              key={item.id}
+              type='button'
+              role='tab'
+              aria-selected={selected}
+              onClick={() => setPersona(item.id)}
+              className={cn(
+                'flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition-colors',
+                selected
+                  ? 'border-primary bg-card shadow-xs ring-1 ring-primary/20'
+                  : 'border-border bg-card/60 hover:bg-card'
+              )}
+            >
+              <div className='flex w-full items-center justify-between gap-2'>
+                <div
+                  className={cn(
+                    'flex h-8 w-8 items-center justify-center rounded-lg',
+                    selected
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-muted-foreground'
+                  )}
                 >
-                  {preset.label}
-                </Button>
-              ))}
+                  <Icon className='h-4 w-4' />
+                </div>
+                {item.comingSoon ? (
+                  <Badge variant='outline' className='text-[10px]'>
+                    Coming Soon
+                  </Badge>
+                ) : item.badge ? (
+                  <Badge variant='secondary' className='text-[10px]'>
+                    {item.badge}
+                  </Badge>
+                ) : null}
+              </div>
+              <div>
+                <p className='text-sm font-semibold text-foreground'>
+                  {item.label}
+                </p>
+                <p className='text-xs text-muted-foreground'>{item.subtitle}</p>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 1. WhatsApp & Social Sellers */}
+      {persona === 'whatsapp' && (
+        <div className='rounded-xl border border-border bg-card p-5 sm:p-6'>
+          <div className='flex flex-wrap items-center justify-between gap-3'>
+            <div>
+              <h3 className='text-base font-semibold'>
+                WhatsApp, Instagram &amp; Social Sellers
+              </h3>
+              <p className='mt-0.5 text-sm text-muted-foreground'>
+                No website or coding needed. Create a single-use Fast Pay link
+                and send it in chat.
+              </p>
+            </div>
+            <Button asChild size='sm'>
+              <Link href='/dashboard/settings/links'>
+                <Link2 className='mr-1.5 h-3.5 w-3.5' />
+                Open Fast Pay
+              </Link>
+            </Button>
+          </div>
+
+          <ol className='mt-5 divide-y divide-border rounded-lg border border-border text-sm'>
+            <li className='flex items-start gap-3 p-3.5'>
+              <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary'>
+                1
+              </span>
+              <div>
+                <p className='font-medium text-foreground'>
+                  Create a Fast Pay link
+                </p>
+                <p className='text-xs text-muted-foreground'>
+                  Go to <strong>Settings → Fast Pay</strong>, click{' '}
+                  <strong>New Link</strong>, enter the amount and optional order
+                  note.
+                </p>
+              </div>
+            </li>
+            <li className='flex items-start gap-3 p-3.5'>
+              <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary'>
+                2
+              </span>
+              <div>
+                <p className='font-medium text-foreground'>
+                  Share the link with your buyer
+                </p>
+                <p className='text-xs text-muted-foreground'>
+                  Your buyer sees your store name, exact amount, and copyable
+                  wallet/bank details.
+                </p>
+              </div>
+            </li>
+            <li className='flex items-start gap-3 p-3.5'>
+              <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary'>
+                3
+              </span>
+              <div>
+                <p className='font-medium text-foreground'>
+                  Automatic confirmation &amp; PNG receipt
+                </p>
+                <p className='text-xs text-muted-foreground'>
+                  The buyer enters their Transaction ID, DuckPay verifies it
+                  against your phone, and generates a downloadable receipt.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      )}
+
+      {/* 2. Telegram Shop Bots */}
+      {persona === 'telegram' && (
+        <div className='space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6'>
+          <div className='flex flex-wrap items-center justify-between gap-3'>
+            <div>
+              <h3 className='text-base font-semibold'>Telegram Shop Bots</h3>
+              <p className='mt-0.5 text-sm text-muted-foreground'>
+                Generate a checkout link per order and auto-deliver digital
+                items when the webhook fires.
+              </p>
+            </div>
+            <div className='flex items-center gap-2'>
+              <Button asChild size='sm' variant='outline'>
+                <Link href='/dashboard/settings/webhooks'>Webhooks</Link>
+              </Button>
+              <Button asChild size='sm'>
+                <Link href='/dashboard/settings/api-keys'>API Keys</Link>
+              </Button>
+            </div>
+          </div>
+
+          <ol className='list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground'>
+            <li>
+              Create a Store API key in{' '}
+              <strong className='font-medium text-foreground'>
+                Settings → API Keys
+              </strong>
+              .
+            </li>
+            <li>
+              Add your bot server URL in{' '}
+              <strong className='font-medium text-foreground'>
+                Settings → Webhooks
+              </strong>{' '}
+              and subscribe to{' '}
+              <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
+                checkout.session.completed
+              </code>
+              .
+            </li>
+            <li>
+              Pass <code className='font-mono text-xs text-foreground'>telegramChatId</code> in{' '}
+              <code className='font-mono text-xs text-foreground'>metadata</code>{' '}
+              so your webhook handler knows who to message on payment.
+            </li>
+          </ol>
+
+          <CodeBlock code={TELEGRAM_BOT_SNIPPET} label='Telegram bot example' />
+        </div>
+      )}
+
+      {/* 3. Custom Stores */}
+      {persona === 'custom' && (
+        <div className='space-y-5'>
+          {/* Compact AI Prompt Bar */}
+          <div className='flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between'>
+            <div className='flex flex-wrap items-center gap-3'>
+              <span className='text-sm font-semibold'>AI Prompt</span>
+              <div
+                className='flex items-center gap-1.5'
+                role='radiogroup'
+                aria-label='AI coding tool'
+              >
+                {AGENT_PRESETS.map((preset) => {
+                  const selected = agent === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type='button'
+                      role='radio'
+                      aria-checked={selected}
+                      aria-label={preset.label}
+                      title={preset.label}
+                      onClick={() => setAgent(preset.id)}
+                      className={cn(
+                        'flex h-9 w-9 items-center justify-center rounded-lg border transition-colors',
+                        selected
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )}
+                    >
+                      <AgentToolIcon id={preset.id} className='h-4 w-4' />
+                    </button>
+                  )
+                })}
+              </div>
+              <span className='text-xs text-muted-foreground'>
+                {AGENT_PRESETS.find((p) => p.id === agent)?.label}
+              </span>
             </div>
             <Button type='button' size='sm' onClick={handleCopyPrompt}>
               {copiedPrompt ? (
                 <>
-                  <Check className='mr-1.5 h-4 w-4' />
-                  Prompt copied
+                  <Check className='mr-1.5 h-3.5 w-3.5' />
+                  Copied
                 </>
               ) : (
                 <>
-                  <Copy className='mr-1.5 h-4 w-4' />
-                  Copy setup prompt
+                  <Copy className='mr-1.5 h-3.5 w-3.5' />
+                  Copy Setup Prompt
                 </>
               )}
             </Button>
           </div>
 
-          <ol className='mt-4 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground'>
-            <li>
-              Copy your Store API key from{' '}
-              <strong className='font-medium text-foreground'>
-                Dashboard → API Keys
-              </strong>{' '}
-              (it starts with{' '}
-              <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
-                {Brand.apiKeyPrefix}
-              </code>
-              ).
-            </li>
-            <li>Paste the setup prompt into your AI tool.</li>
-            <li>
-              Add your key as{' '}
-              <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
-                DUCKPAY_API_KEY
-              </code>{' '}
-              in your store&apos;s settings and test with a Rs. 1 order.
-            </li>
-          </ol>
-        </div>
-      </TabsContent>
+          {/* Code Tabs */}
+          <div className='rounded-xl border border-border bg-card p-5 sm:p-6'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <div>
+                <h3 className='text-base font-semibold'>
+                  API &amp; Hosted Checkout Integration
+                </h3>
+                <p className='mt-0.5 text-xs text-muted-foreground'>
+                  Keep your Store API key ({Brand.apiKeyPrefix}*) on your server
+                  only.
+                </p>
+              </div>
+              <Button asChild size='sm' variant='outline'>
+                <Link href='/dashboard/settings/api-keys'>
+                  Get API Key
+                  <ArrowRight className='ml-1.5 h-3.5 w-3.5' />
+                </Link>
+              </Button>
+            </div>
 
-      <TabsContent value='code' className='mt-5 space-y-4'>
-        <div className='rounded-xl border border-border bg-card p-5 sm:p-6'>
-          <h3 className='text-base font-semibold'>
-            Check a payment from your store&apos;s server
-          </h3>
-          <p className='mt-1.5 text-sm text-muted-foreground'>
-            After your customer sends money and types their Transaction ID on
-            your checkout page, your server sends that ID and order amount to{' '}
-            {Brand.name}. Always keep your API key on your server (never in
-            browser code).
-          </p>
+            <Tabs defaultValue='hosted' className='mt-4'>
+              <TabsList className='h-auto flex-wrap'>
+                <TabsTrigger value='hosted'>Hosted Checkout</TabsTrigger>
+                <TabsTrigger value='node'>Node.js</TabsTrigger>
+                <TabsTrigger value='python'>Python</TabsTrigger>
+                <TabsTrigger value='php'>PHP</TabsTrigger>
+                <TabsTrigger value='webhook'>Webhook HMAC</TabsTrigger>
+              </TabsList>
 
-          <Tabs defaultValue='hosted' className='mt-4'>
-            <TabsList className='flex-wrap h-auto'>
-              <TabsTrigger value='hosted'>Hosted Checkout (Easiest)</TabsTrigger>
-              <TabsTrigger value='node'>Node.js / Next.js</TabsTrigger>
-              <TabsTrigger value='php'>PHP / Laravel</TabsTrigger>
-              <TabsTrigger value='python'>Python</TabsTrigger>
-              <TabsTrigger value='fallback'>Backup Match</TabsTrigger>
-              <TabsTrigger value='response'>Reply Format</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value='hosted' className='mt-3 space-y-2'>
-              <p className='text-xs text-muted-foreground'>
-                Configure your receiving wallets once in{' '}
-                <strong className='font-medium text-foreground'>
-                  Dashboard → Store Checkout
-                </strong>
-                , then create a session from your server and redirect the buyer.
-                DuckPay handles wallet instructions, 30s auto-retry, and
-                double-spend protection automatically.
-              </p>
-              <CodeBlock
-                code={HOSTED_CHECKOUT_SNIPPET}
-                label='Hosted Checkout example'
-              />
-            </TabsContent>
-
-            <TabsContent value='node' className='mt-3'>
-              <CodeBlock code={NODE_VERIFY_SNIPPET} label='Node.js example' />
-            </TabsContent>
-
-            <TabsContent value='php' className='mt-3'>
-              <CodeBlock code={PHP_VERIFY_SNIPPET} label='PHP example' />
-            </TabsContent>
-
-            <TabsContent value='python' className='mt-3'>
-              <CodeBlock code={PYTHON_VERIFY_SNIPPET} label='Python example' />
-            </TabsContent>
-
-            <TabsContent value='fallback' className='mt-3 space-y-2'>
-              <p className='text-xs text-muted-foreground'>
-                Some banking apps show a different Transaction ID to the sender
-                than to you. In that case, you can check using the amount,
-                sender&apos;s name, and order time instead:
-              </p>
-              <CodeBlock
-                code={FALLBACK_VERIFY_SNIPPET}
-                label='backup match example'
-              />
-            </TabsContent>
-
-            <TabsContent value='response' className='mt-3 space-y-2'>
-              <p className='text-xs text-muted-foreground'>
-                When the payment matches, {Brand.name} replies with{' '}
-                <code className='font-mono text-foreground'>
-                  &quot;verified&quot;: true
-                </code>
-                . Save{' '}
-                <code className='font-mono text-foreground'>
-                  transaction.txDocId
-                </code>{' '}
-                on the order in your database so the same payment can never be
-                used for two orders.
-              </p>
-              <CodeBlock
-                code={VERIFY_RESPONSE_SNIPPET}
-                label='reply format'
-              />
-            </TabsContent>
-          </Tabs>
-        </div>
-      </TabsContent>
-
-      <TabsContent value='alerts' className='mt-5 space-y-4'>
-        <div className='rounded-xl border border-border bg-card p-5 sm:p-6'>
-          <h3 className='text-base font-semibold'>
-            Optional: get instant alerts sent to your store
-          </h3>
-          <p className='mt-1.5 text-sm text-muted-foreground'>
-            Subscribe to{' '}
-            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
-              checkout.session.completed
-            </code>{' '}
-            (for Hosted Checkout) or{' '}
-            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
-              payment.captured
-            </code>{' '}
-            (for custom checkout) under{' '}
-            <strong className='font-medium text-foreground'>
-              Dashboard → API Keys
-            </strong>
-            .
-          </p>
-          <p className='mt-2 text-sm text-muted-foreground'>
-            Each alert includes a secret check header (
-            <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'>
-              {Brand.webhookHeaders.signature}
-            </code>
-            ) so your server can confirm the alert genuinely came from{' '}
-            {Brand.name}:
-          </p>
-          <div className='mt-4'>
-            <CodeBlock
-              code={INSTANT_ALERT_SNIPPET}
-              label='instant alert verification example'
-            />
+              <TabsContent value='hosted' className='mt-3'>
+                <CodeBlock
+                  code={HOSTED_CHECKOUT_SNIPPET}
+                  label='Hosted Checkout example'
+                />
+              </TabsContent>
+              <TabsContent value='node' className='mt-3'>
+                <CodeBlock code={NODE_VERIFY_SNIPPET} label='Node.js example' />
+              </TabsContent>
+              <TabsContent value='python' className='mt-3'>
+                <CodeBlock
+                  code={PYTHON_VERIFY_SNIPPET}
+                  label='Python example'
+                />
+              </TabsContent>
+              <TabsContent value='php' className='mt-3'>
+                <CodeBlock code={PHP_VERIFY_SNIPPET} label='PHP example' />
+              </TabsContent>
+              <TabsContent value='webhook' className='mt-3'>
+                <CodeBlock code={WEBHOOK_SNIPPET} label='Webhook HMAC example' />
+              </TabsContent>
+            </Tabs>
           </div>
         </div>
-      </TabsContent>
+      )}
 
-      <TabsContent value='platforms' className='mt-5 space-y-4'>
-        <div className='rounded-xl border border-border bg-card p-5 sm:p-6 space-y-3'>
-          <h3 className='text-base font-semibold'>
-            Using WooCommerce, Shopify, or a store developer?
-          </h3>
-          <p className='text-sm text-muted-foreground'>
-            {Brand.name} works with any store that can send a simple web request
-            when a customer submits their payment details:
+      {/* 4. WordPress / WooCommerce (Coming Soon) */}
+      {persona === 'wordpress' && (
+        <div className='rounded-xl border border-dashed border-border bg-card p-6 text-center sm:p-8'>
+          <div className='mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground'>
+            <Clock className='h-5 w-5' />
+          </div>
+          <div className='mt-3 flex items-center justify-center gap-2'>
+            <h3 className='text-base font-semibold'>
+              WordPress / WooCommerce Plugin
+            </h3>
+            <Badge variant='outline' className='text-[10px]'>
+              Coming Soon
+            </Badge>
+          </div>
+          <p className='mx-auto mt-1.5 max-w-md text-sm text-muted-foreground'>
+            Our official WooCommerce gateway plugin with automatic order
+            verification is currently in development.
           </p>
-          <ul className='list-disc space-y-2 pl-5 text-sm text-muted-foreground'>
-            <li>
-              <strong className='font-medium text-foreground'>
-                Custom websites (Next.js, Laravel, Django, Node, PHP):
-              </strong>{' '}
-              Ready today — use the <strong>AI Helper</strong> or{' '}
-              <strong>Custom Website</strong> tab above.
-            </li>
-            <li>
-              <strong className='font-medium text-foreground'>
-                WooCommerce / WordPress:
-              </strong>{' '}
-              A developer can connect {Brand.name} in ~20 lines of PHP (see the{' '}
-              <strong>PHP / Laravel</strong> tab) by adding a Transaction ID
-              field to your bank/wallet transfer checkout method.
-            </li>
-            <li>
-              <strong className='font-medium text-foreground'>
-                Working with a developer?
-              </strong>{' '}
-              Just send them this page and your Store API key from{' '}
-              <strong className='font-medium text-foreground'>
-                Dashboard → API Keys
-              </strong>
-              . Your Store API key is read-only — it can only check payments and
-              cannot change anything in your account.
-            </li>
-          </ul>
+          <div className='mt-5 flex flex-wrap justify-center gap-2'>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => setPersona('whatsapp')}
+            >
+              Use Fast Pay Today
+            </Button>
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              onClick={() => setPersona('custom')}
+            >
+              View PHP API
+            </Button>
+          </div>
         </div>
-      </TabsContent>
-    </Tabs>
+      )}
+
+      {/* 5. Shopify (Coming Soon) */}
+      {persona === 'shopify' && (
+        <div className='rounded-xl border border-dashed border-border bg-card p-6 text-center sm:p-8'>
+          <div className='mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground'>
+            <Clock className='h-5 w-5' />
+          </div>
+          <div className='mt-3 flex items-center justify-center gap-2'>
+            <h3 className='text-base font-semibold'>Shopify App</h3>
+            <Badge variant='outline' className='text-[10px]'>
+              Coming Soon
+            </Badge>
+          </div>
+          <p className='mx-auto mt-1.5 max-w-md text-sm text-muted-foreground'>
+            Our native Shopify app for automated Easypaisa, JazzCash, and bank
+            transfer verification is coming soon.
+          </p>
+          <div className='mt-5 flex flex-wrap justify-center gap-2'>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => setPersona('whatsapp')}
+            >
+              Use Fast Pay Today
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

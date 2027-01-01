@@ -10,6 +10,7 @@ const links = [
   { label: 'Privacy', href: Routes.privacyPolicy },
   { label: 'Terms', href: Routes.termsOfService },
   { label: 'Refund', href: Routes.refundPolicy },
+  { label: 'Security', href: Routes.security },
 ]
 
 const linkClass =
@@ -34,7 +35,7 @@ export default function Footer() {
 
         <nav
           aria-label='Footer'
-          className='flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-5 sm:gap-y-2'
+          className='grid w-full grid-cols-2 gap-x-6 gap-y-2.5 sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-5 sm:gap-y-2'
         >
           {links.map((link) => (
             <Link key={link.label} href={link.href} className={linkClass}>
@@ -43,7 +44,7 @@ export default function Footer() {
           ))}
           <a
             href={`mailto:${Brand.supportEmail}`}
-            className={linkClass}
+            className={`${linkClass} col-span-2 sm:col-span-1`}
           >
             {Brand.supportEmail}
           </a>

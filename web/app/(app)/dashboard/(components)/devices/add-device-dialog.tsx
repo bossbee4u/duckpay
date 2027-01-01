@@ -19,12 +19,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Routes } from '@/config/routes'
 import { Brand } from '@/config/brand'
 import { useGenerateApiKey } from '@/lib/api'
+import { useAppVersion } from '@/lib/api/duckpay'
 import { cn } from '@/lib/utils'
 import {
   BAD_CODE_TEXT,
@@ -71,13 +71,13 @@ const AddDeviceDialog = forwardRef<AddDeviceHandle>(function AddDeviceDialog(
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[90vh] gap-4 overflow-y-auto p-5 sm:max-w-[440px]'>
-        <DialogHeader className='space-y-1'>
+      <DialogContent className='gap-4 p-5 sm:max-w-[400px]'>
+        <DialogHeader className='space-y-0'>
           <DialogTitle className='break-words text-base font-semibold [overflow-wrap:anywhere]'>
-            {target ? `Reconnect ${target.name}` : 'Link Android Device'}
+            {target ? `Reconnect ${target.name}` : 'Link Device'}
           </DialogTitle>
-          <DialogDescription className='text-xs'>
-            Pair your phone using a code from the DuckPay app or scan a QR code.
+          <DialogDescription className='sr-only'>
+            Pair your Android phone using a code or QR scan.
           </DialogDescription>
         </DialogHeader>
 
@@ -86,8 +86,8 @@ const AddDeviceDialog = forwardRef<AddDeviceHandle>(function AddDeviceDialog(
           onValueChange={(v) => setTab(v === 'key' ? 'key' : 'code')}
         >
           <TabsList className='grid w-full grid-cols-2'>
-            <TabsTrigger value='code'>Enter code</TabsTrigger>
-            <TabsTrigger value='key'>Scan QR code</TabsTrigger>
+            <TabsTrigger value='code'>Code</TabsTrigger>
+            <TabsTrigger value='key'>QR Code</TabsTrigger>
           </TabsList>
 
           <TabsContent value='code' className='mt-4'>
@@ -132,37 +132,24 @@ function QrTab({ active }: { active: boolean }) {
 
   return (
     <div className='space-y-4'>
-      <div className='flex min-h-[188px] flex-col items-center justify-center rounded-lg border border-border bg-white p-4'>
+      <div className='flex min-h-[196px] flex-col items-center justify-center rounded-xl border border-border bg-white p-4'>
         {isPending ? (
-          <div className='flex flex-col items-center gap-2 text-xs text-muted-foreground'>
-            <Spinner size='sm' />
-            <span>Generating QR code…</span>
-          </div>
+          <Spinner size='sm' />
         ) : qrPayload ? (
-          <QRCode value={qrPayload} size={156} />
+          <QRCode value={qrPayload} size={160} />
         ) : (
-          <div className='flex flex-col items-center gap-2 text-center text-xs text-muted-foreground'>
-            <p>Could not generate QR code.</p>
-            <Button type='button' variant='outline' size='sm' onClick={handleRefresh}>
-              Try again
-            </Button>
-          </div>
+          <Button type='button' variant='outline' size='sm' onClick={handleRefresh}>
+            Try again
+          </Button>
         )}
       </div>
 
-      <ol className='list-decimal space-y-1.5 pl-5 text-xs text-muted-foreground'>
-        <li>Open the DuckPay app on your Android device.</li>
-        <li>Allow Notification Access if prompted.</li>
-        <li>Tap <strong>Scan QR code</strong> and point your camera here.</li>
-      </ol>
+      <p className='text-center text-xs text-muted-foreground'>
+        Scan with the DuckPay Android app.
+      </p>
 
-      <div className='flex items-center justify-between gap-2 border-t border-border pt-3'>
-        <Button asChild variant='ghost' size='sm'>
-          <Link href={Routes.downloadAndroidApp}>
-            <Download className='mr-1.5 h-3.5 w-3.5' />
-            Get app
-          </Link>
-        </Button>
+      <div className='flex items-center justify-between gap-2 border-t border-border pt-4'>
+        <GetAppButton />
         <Button
           type='button'
           variant='outline'
@@ -171,7 +158,7 @@ function QrTab({ active }: { active: boolean }) {
           disabled={isPending}
         >
           <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', isPending && 'animate-spin')} />
-          Refresh QR
+          Refresh
         </Button>
       </div>
     </div>
@@ -208,46 +195,22 @@ function CodeTab({ target }: { target: ReconnectTarget | null }) {
   }
 
   return (
-    <div className='space-y-4'>
-      <ol className='list-decimal space-y-2 pl-5 text-sm text-muted-foreground'>
-        {target ? (
-          <li>
-            Open DuckPay on <strong>{target.name}</strong> and tap{' '}
-            <strong>Reconnect</strong>.
-          </li>
-        ) : (
-          <>
-            <li>
-              Install the{' '}
-              <Link
-                href={Routes.downloadAndroidApp}
-                className='font-medium text-primary underline-offset-4 hover:underline'
-              >
-                DuckPay Android app
-              </Link>{' '}
-              and allow Notification Access.
-            </li>
-            <li>Open the app and tap <strong>Link device</strong>.</li>
-          </>
-        )}
-        <li>Enter the 6-character code shown on your phone below.</li>
-      </ol>
-
-      <form
-        onSubmit={submit}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key === 'Enter' && !complete && !leaving) {
-            event.preventDefault()
-            setBad(true)
-          }
-        }}
-        noValidate
-        className='space-y-2'
-      >
-        <Label htmlFor={inputId} className='text-xs'>
-          Pairing code
-        </Label>
+    <form
+      onSubmit={submit}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'Enter' && !complete && !leaving) {
+          event.preventDefault()
+          setBad(true)
+        }
+      }}
+      noValidate
+      className='space-y-4'
+    >
+      <div className='space-y-2.5'>
+        <p className='text-xs text-muted-foreground'>
+          Enter the 6-character code from the DuckPay app.
+        </p>
         <CodeInput
           id={inputId}
           chars={chars}
@@ -265,20 +228,46 @@ function CodeTab({ target }: { target: ReconnectTarget | null }) {
             {BAD_CODE_TEXT}
           </p>
         )}
+      </div>
 
-        <div className='flex items-center justify-end gap-2 border-t border-border pt-3'>
-          <Button
-            type='submit'
-            size='sm'
-            className={cn('w-full', !complete && incompleteCodeButtonClass)}
-            disabled={!complete || leaving}
-            aria-busy={leaving}
-          >
-            Link Device
-          </Button>
-        </div>
-      </form>
-    </div>
+      <div className='flex items-center justify-between gap-2 border-t border-border pt-4'>
+        <GetAppButton />
+        <Button
+          type='submit'
+          size='sm'
+          className={cn(!complete && incompleteCodeButtonClass)}
+          disabled={!complete || leaving}
+          aria-busy={leaving}
+        >
+          Link Device
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function GetAppButton() {
+  const { data } = useAppVersion()
+  const apkUrl = data?.apkUrl?.trim()
+
+  if (apkUrl) {
+    return (
+      <Button asChild variant='ghost' size='sm'>
+        <a href={apkUrl} target='_blank' rel='noopener noreferrer'>
+          <Download className='mr-1.5 h-3.5 w-3.5' />
+          Get app
+        </a>
+      </Button>
+    )
+  }
+
+  return (
+    <Button asChild variant='ghost' size='sm'>
+      <Link href={Routes.downloadAndroidApp}>
+        <Download className='mr-1.5 h-3.5 w-3.5' />
+        Get app
+      </Link>
+    </Button>
   )
 }
 

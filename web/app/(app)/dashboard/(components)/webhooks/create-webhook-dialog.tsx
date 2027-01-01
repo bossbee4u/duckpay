@@ -112,7 +112,7 @@ export function CreateWebhookDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[90vh] gap-4 overflow-y-auto p-5 sm:max-w-[460px]'>
+      <DialogContent className='gap-4 p-5 sm:max-w-[460px]'>
         <DialogHeader className='space-y-1'>
           <DialogTitle className='text-base font-semibold'>
             Create Webhook
@@ -236,7 +236,7 @@ export function CreateWebhookDialog({
               )}
             />
 
-            <div className='flex items-center justify-end gap-2 border-t border-border pt-3'>
+            <div className='flex items-center justify-end gap-2 border-t border-border pt-4'>
               <Button
                 type='button'
                 variant='outline'

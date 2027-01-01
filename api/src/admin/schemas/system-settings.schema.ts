@@ -16,6 +16,7 @@ export interface StoredPlanConfig {
   apiRequestsPerMinute: number
   supportLabel: string
   hmacWebhooks: boolean
+  features?: string[]
 }
 
 export interface StoredPaymentMethod {

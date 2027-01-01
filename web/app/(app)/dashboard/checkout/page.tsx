@@ -33,6 +33,7 @@ interface PlanCatalogItem {
   monthlyTransactions: number
   apiRequestsPerMinute: number
   supportLabel: string
+  features?: string[]
 }
 
 interface CatalogResponse {
@@ -132,10 +133,12 @@ function CheckoutContent() {
     : 0
 
   return (
-    <div className='flex-1 space-y-8 p-4 sm:p-6 md:p-8'>
+    <div className='flex-1 space-y-6 p-4 sm:p-6 md:p-8'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-        <div>
-          <h1 className='text-2xl font-semibold tracking-tight'>Plans &amp; Checkout</h1>
+        <div className='space-y-0.5'>
+          <h2 className='text-xl font-medium tracking-tight md:text-2xl'>
+            Plans &amp; Checkout
+          </h2>
           <p className='text-sm text-muted-foreground'>
             Direct account activation — no license key required.
           </p>
@@ -198,22 +201,20 @@ function CheckoutContent() {
                 </div>
 
                 <ul className='flex-1 space-y-2 text-xs text-muted-foreground'>
-                  <li className='flex items-center gap-2'>
-                    <Check className='h-3.5 w-3.5 shrink-0 text-primary' />
-                    {plan.maxDevices} Android {plan.maxDevices === 1 ? 'device' : 'devices'}
-                  </li>
-                  <li className='flex items-center gap-2'>
-                    <Check className='h-3.5 w-3.5 shrink-0 text-primary' />
-                    {plan.monthlyTransactions.toLocaleString()} transactions / mo
-                  </li>
-                  <li className='flex items-center gap-2'>
-                    <Check className='h-3.5 w-3.5 shrink-0 text-primary' />
-                    {plan.apiRequestsPerMinute} req/min verify API
-                  </li>
-                  <li className='flex items-center gap-2'>
-                    <Check className='h-3.5 w-3.5 shrink-0 text-primary' />
-                    {plan.supportLabel}
-                  </li>
+                  {(plan.features?.length
+                    ? plan.features
+                    : [
+                        `${plan.maxDevices} Android ${plan.maxDevices === 1 ? 'device' : 'devices'}`,
+                        `${plan.monthlyTransactions.toLocaleString()} transactions / mo`,
+                        `${plan.apiRequestsPerMinute} req/min verify API`,
+                        plan.supportLabel,
+                      ].filter(Boolean)
+                  ).map((feature) => (
+                    <li key={feature} className='flex items-center gap-2'>
+                      <Check className='h-3.5 w-3.5 shrink-0 text-primary' />
+                      {feature}
+                    </li>
+                  ))}
                 </ul>
 
                 {plan.tier === 'FREE' ? (

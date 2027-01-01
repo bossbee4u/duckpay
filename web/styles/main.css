@@ -229,6 +229,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Hide scrollbars while keeping scroll behavior intact (e.g. modal forms) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /*
  * v4 no longer applies a default border color, and defaults many borders to
  * currentColor. Keep the app's existing behavior of using the border token.
