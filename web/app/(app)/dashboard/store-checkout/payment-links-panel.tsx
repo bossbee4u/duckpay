@@ -169,9 +169,7 @@ export default function PaymentLinksPanel({
         <CardHeader>
           <CardTitle className='text-base'>Create Payment Link</CardTitle>
           <CardDescription>
-            Generate a single-use hosted checkout link for WhatsApp, Instagram,
-            or direct invoices. Buyers land on the DuckPay confirmation receipt
-            with PNG download.
+            Single-use checkout links with instant PNG receipts.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -359,8 +357,7 @@ export default function PaymentLinksPanel({
             Recent Payment Links & Sessions
           </CardTitle>
           <CardDescription>
-            Tracks both Dashboard Payment Links and API-created Checkout
-            Sessions.
+            Links and store checkout sessions.
           </CardDescription>
         </CardHeader>
         <CardContent>

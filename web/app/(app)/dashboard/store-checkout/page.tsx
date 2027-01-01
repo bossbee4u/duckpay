@@ -10,7 +10,6 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { DuckPayCheckoutView } from '@/components/checkout/duckpay-checkout-view'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -207,8 +206,8 @@ export default function StoreCheckoutPage() {
         onSuccess: () => {
           setDirty(false)
           toast({
-            title: 'Store Checkout saved',
-            description: 'Your checkout branding and receiving wallets are updated.',
+            title: 'Settings saved',
+            description: 'Store branding and receiving wallets updated.',
           })
         },
         onError: (err) => {
@@ -224,8 +223,8 @@ export default function StoreCheckoutPage() {
 
   if (isLoading) {
     return (
-      <div className='mx-auto max-w-7xl px-4 py-12 text-sm text-muted-foreground sm:px-6 lg:px-8'>
-        Loading Store Checkout…
+      <div className='mx-auto max-w-4xl px-4 py-12 text-sm text-muted-foreground sm:px-6 lg:px-8'>
+        Loading settings…
       </div>
     )
   }
@@ -235,7 +234,7 @@ export default function StoreCheckoutPage() {
     : null
 
   return (
-    <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
+    <div className='mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8'>
       <Tabs
         value={activeTab}
         onValueChange={(v) => setActiveTab(v as 'setup' | 'links')}
@@ -247,15 +246,13 @@ export default function StoreCheckoutPage() {
         </TabsList>
 
         <TabsContent value='setup' className='mt-0'>
-          <div className='grid items-start gap-6 lg:grid-cols-12'>
-        {/* Left column: Branding + Confirmation + Receiving Wallets */}
-        <div className='space-y-6 lg:col-span-7'>
+          <div className='space-y-6'>
           {/* Store Branding & Confirmation */}
           <Card>
             <CardHeader>
               <CardTitle className='text-base'>Store Branding</CardTitle>
               <CardDescription>
-                Shown on your hosted checkout pages and payment links.
+                Shown on your checkout and payment links.
               </CardDescription>
             </CardHeader>
             <CardContent className='space-y-4'>
@@ -446,8 +443,7 @@ export default function StoreCheckoutPage() {
               <div>
                 <CardTitle className='text-base'>Receiving Wallets</CardTitle>
                 <CardDescription>
-                  Add one receiving account per wallet or bank. Buyer verification
-                  inputs are pre-configured automatically.
+                  One account per wallet or bank.
                 </CardDescription>
               </div>
               <Button
@@ -561,40 +557,7 @@ export default function StoreCheckoutPage() {
               {updateConfig.isPending ? 'Saving…' : 'Save Changes'}
             </Button>
           </div>
-        </div>
-
-        {/* Right column: Sticky Live Checkout Preview */}
-        <div className='space-y-3 lg:sticky lg:top-6 lg:col-span-5'>
-          <div className='flex items-center justify-between gap-2'>
-            <p className='text-xs font-medium uppercase tracking-wider text-muted-foreground'>
-              Live Checkout Preview
-            </p>
-            <Badge variant='secondary' className='text-[11px] font-normal'>
-              {data?.plan.isPaid
-                ? `${data.plan.tier} · White-label`
-                : 'Free plan · Footer shown'}
-            </Badge>
           </div>
-
-          <DuckPayCheckoutView
-            branding={branding}
-            wallets={wallets}
-            walletTemplates={templates}
-            amount={1500}
-            currency={wallets.find((w) => w.enabled)?.currency || 'PKR'}
-            orderId='#1042'
-            expiresLabel='Expires in 30m'
-            footer={
-              data?.footer ?? {
-                show: true,
-                text: 'Powered by DuckPay · © DuckPay',
-                url: '',
-              }
-            }
-            previewMode
-          />
-        </div>
-      </div>
         </TabsContent>
 
         <TabsContent value='links' className='mt-0'>

@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { NotificationProvider } from '@/components/notifications/notification-provider'
 import { NotificationTileStack } from '@/components/notifications/notification-tile-stack'
 import { NotificationModalHost } from '@/components/notifications/notification-modal-host'
-import Footer from '@/components/shared/footer'
 import ThemeToggle from '@/components/shared/theme-toggle'
 import UpdateNotice from '@/components/update-notice'
 import BreadcrumbNav from './(components)/breadcrumb-nav'
@@ -98,14 +97,9 @@ export default function DashboardLayout({
       <div className='md:pl-60'>
         <BreadcrumbNav />
         <NotificationTileStack />
-        <main id='main-content' tabIndex={-1}>
+        <main id='main-content' tabIndex={-1} className='pb-20 md:pb-8'>
           {children}
         </main>
-        {/* Inside the sidebar-offset column so the fixed sidebar cannot paint
-            over it, and padded clear of the fixed mobile tab bar. */}
-        <div className='pb-20 pt-8 md:pb-0'>
-          <Footer />
-        </div>
       </div>
 
       {/* Mobile bottom tab bar (max 4 items; the rest are desktop/palette only). */}
