@@ -9,8 +9,8 @@ import { CheckoutController } from './checkout.controller'
 import { CheckoutService } from './checkout.service'
 import { StoreOrUserAuthGuard } from './guards/store-or-user-auth.guard'
 import {
-  CheckoutSession,
-  CheckoutSessionSchema,
+  StoreCheckoutSession,
+  StoreCheckoutSessionSchema,
 } from './schemas/checkout-session.schema'
 import {
   StoreCheckoutConfig,
@@ -21,7 +21,7 @@ import {
   imports: [
     MongooseModule.forFeature([
       { name: StoreCheckoutConfig.name, schema: StoreCheckoutConfigSchema },
-      { name: CheckoutSession.name, schema: CheckoutSessionSchema },
+      { name: StoreCheckoutSession.name, schema: StoreCheckoutSessionSchema },
     ]),
     AuthModule,
     UsersModule,

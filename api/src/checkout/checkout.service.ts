@@ -22,9 +22,9 @@ import {
   VerifyCheckoutSessionDto,
 } from './checkout.dto'
 import {
-  CheckoutSession,
-  CheckoutSessionDocument,
   CheckoutSessionSource,
+  StoreCheckoutSession,
+  StoreCheckoutSessionDocument,
 } from './schemas/checkout-session.schema'
 import {
   StoreCheckoutConfig,
@@ -177,8 +177,8 @@ export class CheckoutService {
   constructor(
     @InjectModel(StoreCheckoutConfig.name)
     private readonly configModel: Model<StoreCheckoutConfigDocument>,
-    @InjectModel(CheckoutSession.name)
-    private readonly sessionModel: Model<CheckoutSessionDocument>,
+    @InjectModel(StoreCheckoutSession.name)
+    private readonly sessionModel: Model<StoreCheckoutSessionDocument>,
     private readonly licensingService: LicensingService,
     private readonly settingsService: SystemSettingsService,
     private readonly paymentsService: PaymentsService,

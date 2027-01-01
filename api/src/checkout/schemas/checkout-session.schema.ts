@@ -2,13 +2,13 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { Document, Types } from 'mongoose'
 import { ConfirmationMode } from './store-checkout-config.schema'
 
-export type CheckoutSessionDocument = CheckoutSession & Document
+export type StoreCheckoutSessionDocument = StoreCheckoutSession & Document
 
 export type CheckoutSessionSource = 'API' | 'PAYMENT_LINK'
 export type CheckoutSessionStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'CANCELLED'
 
-@Schema({ collection: 'checkout_sessions', timestamps: true })
-export class CheckoutSession {
+@Schema({ collection: 'store_checkout_sessions', timestamps: true })
+export class StoreCheckoutSession {
   @Prop({ required: true, unique: true })
   sessionId: string
 
@@ -83,18 +83,18 @@ export class CheckoutSession {
   updatedAt?: Date
 }
 
-export const CheckoutSessionSchema =
-  SchemaFactory.createForClass(CheckoutSession)
+export const StoreCheckoutSessionSchema =
+  SchemaFactory.createForClass(StoreCheckoutSession)
 
-CheckoutSessionSchema.index({ user: 1, createdAt: -1 })
-CheckoutSessionSchema.index(
+StoreCheckoutSessionSchema.index({ user: 1, createdAt: -1 })
+StoreCheckoutSessionSchema.index(
   { user: 1, matchedTxDocId: 1 },
   {
     unique: true,
     partialFilterExpression: { matchedTxDocId: { $type: 'string' } },
   },
 )
-CheckoutSessionSchema.index(
+StoreCheckoutSessionSchema.index(
   { user: 1, idempotencyKey: 1 },
   {
     unique: true,
