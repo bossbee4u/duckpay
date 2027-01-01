@@ -12,6 +12,7 @@ import {
 } from './schemas/payment-transaction.schema'
 import { PaymentsController } from './payments.controller'
 import { PaymentsService } from './payments.service'
+import { CloudParserService } from './cloud-parser.service'
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { PaymentsService } from './payments.service'
     WebhookModule,
   ],
   controllers: [PaymentsController],
-  providers: [PaymentsService],
-  exports: [MongooseModule, PaymentsService],
+  providers: [PaymentsService, CloudParserService],
+  exports: [MongooseModule, PaymentsService, CloudParserService],
 })
 export class PaymentsModule {}

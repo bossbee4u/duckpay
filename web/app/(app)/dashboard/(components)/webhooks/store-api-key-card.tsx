@@ -44,19 +44,23 @@ const VERIFY_FALLBACK_CURL = `curl -X POST "${apiBaseUrl}/payments/verify" \\
   -d '{
     "amount": 1500,
     "senderName": "Ali Khan",
-    "windowMinutes": 30
+    "date": "2026-12-30T17:00:00Z",
+    "windowMinutes": 60
   }'`
 
 const VERIFY_RESPONSE = `{
   "verified": true,
-  "matchMethod": "exact_trx_id_amount",
+  "readOnly": true,
+  "matchType": "exact_trx_id_amount",
   "transaction": {
+    "txDocId": "easypaisa_TX123456",
     "provider": "easypaisa",
     "transactionId": "TX123456",
     "amount": 1500,
     "currency": "PKR",
     "senderName": "Ali Khan",
-    "capturedAt": "2026-12-30T17:00:35.208Z"
+    "status": "PARSED",
+    "postedAt": "2026-12-30T17:00:35.208Z"
   }
 }`
 
@@ -67,7 +71,7 @@ function StoreApiDocs() {
         <AccordionTrigger className='px-3 sm:px-4 hover:no-underline [&[data-state=open]>div]:bg-muted'>
           <div className='flex items-center gap-2 py-2 -my-2 px-2 rounded-md'>
             <AlertCircle className='h-4 w-4' />
-            <span className='text-sm sm:text-base'>API Usage Information</span>
+            <span className='text-sm sm:text-base'>How Store API Keys Work</span>
           </div>
         </AccordionTrigger>
         <AccordionContent className='px-3 sm:px-4 pb-4'>
@@ -77,12 +81,12 @@ function StoreApiDocs() {
               <code className='font-mono text-xs text-foreground'>
                 {Brand.apiKeyPrefix}*
               </code>
-              ) are strictly <strong>read-only</strong>:
+              ) are <strong>read-only</strong> and safe for your store server:
             </p>
             <ul className='list-disc pl-6 space-y-1'>
-              <li>Verify payments by exact TxID + amount or sender + time window</li>
-              <li>Cannot ingest notifications, edit settings, or manage devices</li>
-              <li>Rate limited by plan (30 req/min Free, 300–600 req/min Pro)</li>
+              <li>Check payments by Transaction ID + amount, or by sender name + time</li>
+              <li>Cannot add fake payments, change settings, or touch your linked phones</li>
+              <li>Keep this key on your server only — never paste it into public browser code</li>
             </ul>
           </div>
         </AccordionContent>
@@ -92,15 +96,15 @@ function StoreApiDocs() {
         <AccordionTrigger className='px-4 hover:no-underline [&[data-state=open]>div]:bg-muted'>
           <div className='flex items-center gap-2 py-2 -my-2 px-2 rounded-md'>
             <ShieldCheck className='h-4 w-4' />
-            <span>Verification &amp; Integration Guide</span>
+            <span>Quick Code Examples</span>
           </div>
         </AccordionTrigger>
         <AccordionContent className='px-4 pb-4'>
           <Tabs defaultValue='exact' className='w-full mt-4'>
             <TabsList>
-              <TabsTrigger value='exact'>Exact Match</TabsTrigger>
-              <TabsTrigger value='fallback'>Fallback</TabsTrigger>
-              <TabsTrigger value='response'>Response</TabsTrigger>
+              <TabsTrigger value='exact'>By Transaction ID</TabsTrigger>
+              <TabsTrigger value='fallback'>By Name &amp; Time</TabsTrigger>
+              <TabsTrigger value='response'>Reply Format</TabsTrigger>
             </TabsList>
 
             <TabsContent value='exact' className='mt-4'>

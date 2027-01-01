@@ -122,6 +122,11 @@ class DuckPayForwarderClient(
                                 senderPatterns = o.optJSONArray("senderPatterns").toStringList(),
                                 enabled = o.optBoolean("enabled", true),
                                 priority = o.optInt("priority", 50),
+                                packageNames = o.optJSONArray("packageNames").toStringList(),
+                                defaultCurrency = o.optString("defaultCurrency", "PKR").ifBlank { "PKR" },
+                                currencyPatterns = o.optJSONArray("currencyPatterns").toStringList(),
+                                incomingPatterns = o.optJSONArray("incomingPatterns").toStringList(),
+                                ignorePatterns = o.optJSONArray("ignorePatterns").toStringList(),
                             )
                         )
                     }

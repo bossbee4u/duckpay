@@ -100,6 +100,12 @@ export const ApiEndpoints = {
     grantAdmin: () => '/admin/admins/grant',
     revokeAdmin: () => '/admin/admins/revoke',
     parserRules: () => '/admin/parser-rules',
+    unparsedTransactions: (packageName?: string) =>
+      packageName
+        ? `/admin/parser-rules/unparsed?packageName=${encodeURIComponent(packageName)}`
+        : '/admin/parser-rules/unparsed',
+    testParserRule: () => '/admin/parser-rules/test',
+    reparseTransactions: () => '/admin/parser-rules/reparse',
     upsertParserRule: (provider: string) =>
       `/admin/parser-rules/${encodeURIComponent(provider)}`,
     syncDefaultRules: () => '/admin/parser-rules/sync-defaults',

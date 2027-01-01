@@ -19,7 +19,7 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || `${Brand.apiUrl}/api/v1`
 
 const VERIFY_TXID_CURL = `curl -X POST "${API_BASE}/payments/verify" \\
-  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY" \\
+  -H "x-api-key: ${Brand.apiKeyPrefix}YOUR_READ_ONLY_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "transactionId": "9876543210",
@@ -27,9 +27,9 @@ const VERIFY_TXID_CURL = `curl -X POST "${API_BASE}/payments/verify" \\
     "provider": "easypaisa"
   }'`
 
-const VERIFY_FALLBACK_CURL = `# Also works when sender and receiver wallet apps show different TxIDs
+const VERIFY_FALLBACK_CURL = `# Also works when sender and receiver wallet apps show different Transaction IDs
 curl -X POST "${API_BASE}/payments/verify" \\
-  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY" \\
+  -H "x-api-key: ${Brand.apiKeyPrefix}YOUR_READ_ONLY_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "amount": 1500,
@@ -39,11 +39,11 @@ curl -X POST "${API_BASE}/payments/verify" \\
   }'`
 
 const LIST_CURL = `curl "${API_BASE}/payments/store/transactions?provider=easypaisa&page=1&limit=20" \\
-  -H "x-api-key: dp_live_sec_YOUR_READ_ONLY_KEY"`
+  -H "x-api-key: ${Brand.apiKeyPrefix}YOUR_READ_ONLY_KEY"`
 
-const HMAC_NODE = `import crypto from 'node:crypto'
+const VERIFY_ALERT_NODE = `import crypto from 'node:crypto'
 
-export function verifyDuckPayWebhook(rawBody, headers, signingSecret) {
+export function isFromDuckPay(rawBody, headers, signingSecret) {
   const timestamp = headers['x-duckpay-timestamp']
   const signatureHeader = headers['x-duckpay-signature'] // "t=...,v1=..."
   if (!timestamp || !signatureHeader) return false
@@ -59,9 +59,9 @@ export function verifyDuckPayWebhook(rawBody, headers, signingSecret) {
     .update(\`\${timestamp}.\${rawBody}\`)
     .digest('hex')
 
-  return crypto.timingSafeEqual(
-    Buffer.from(v1, 'hex'),
-    Buffer.from(expected, 'hex')
+  return (
+    v1.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(v1, 'hex'), Buffer.from(expected, 'hex'))
   )
 }`
 
@@ -96,8 +96,8 @@ export default function PaymentsApiGuidePage() {
   return (
     <div className='mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-8'>
       <PageHeader
-        title='Payments API Guide'
-        description='Strictly read-only multi-signal verification for your store + optional HMAC-SHA256 webhook verification.'
+        title='Store Connection Guide'
+        description='Check customer payments from your store server and optionally receive instant payment alerts.'
         icon={Code2}
         actions={
           <Button asChild variant='outline' size='sm'>
@@ -112,37 +112,34 @@ export default function PaymentsApiGuidePage() {
       <AgentSetupPromptCard />
 
       <SnippetCard
-        title='Key Separation (Least Privilege)'
-        description='Store API keys (dp_live_sec_*) are strictly read-only for verification. Device keys (dp_dev_*) are created separately for Android phones and can only ingest notifications — never read your transactions.'
-        code={`# Read-only Store Verification (backend only — never expose in browser)
-x-api-key: dp_live_sec_...   -> GET/POST /payments/verify, GET /payments/check, GET /payments/store/transactions
-
-# Android Device (linked phone only)
-x-api-key: dp_dev_...        -> POST /payments/ingest, POST /payments/heartbeat, GET /payments/parser-rules`}
+        title='How your Store API key stays safe'
+        description={`Store API keys (${Brand.apiKeyPrefix}*) are read-only — they can only check if a payment arrived. Your Android phone pairs automatically with a 6-character code, so you never have to manage phone keys manually.`}
+        code={`# Read-only Store Key (use on your server only — never in browser code)
+x-api-key: ${Brand.apiKeyPrefix}... -> GET/POST /payments/verify, GET /payments/check, GET /payments/store/transactions`}
       />
 
       <SnippetCard
-        title='Verify by Transaction ID + Amount (Read-Only)'
-        description='Returns { verified: true, readOnly: true, matchType: "exact_trx_id_amount", transaction }. Never mutates status — track used txDocId inside your own store DB.'
+        title='Check by Transaction ID + Amount'
+        description='Returns { verified: true, transaction } when a matching payment is found. Save transaction.txDocId on the order in your store so the same payment cannot be used twice.'
         code={VERIFY_TXID_CURL}
       />
 
       <SnippetCard
-        title='Fallback: Verify by Amount + Sender Name + Date/Time'
-        description='Handles cases where sender and receiver wallet apps generate different TxIDs. Returns matchType: "amount_name_time".'
+        title='Backup Check: Amount + Sender Name + Time'
+        description='Helpful when the sender and receiver banking apps show different Transaction IDs.'
         code={VERIFY_FALLBACK_CURL}
       />
 
       <SnippetCard
-        title='List Verified Transactions (Read-Only)'
-        description='Paginated read-only lookup for reconciliation. QUOTA_LOCKED items are excluded.'
+        title='List Recent Payments (Read-Only)'
+        description='Fetch your recent captured payments from your server.'
         code={LIST_CURL}
       />
 
       <SnippetCard
-        title='Optional: Verify HMAC-SHA256 Webhook Signature'
-        description={`If you enable webhooks, validate ${Brand.webhookHeaders.signature} and ${Brand.webhookHeaders.timestamp} on payment.captured events.`}
-        code={HMAC_NODE}
+        title='Optional: Check Automatic Store Alerts'
+        description={`If you turn on automatic store alerts, check ${Brand.webhookHeaders.signature} to make sure the alert genuinely came from ${Brand.name}.`}
+        code={VERIFY_ALERT_NODE}
       />
     </div>
   )

@@ -15,7 +15,11 @@ import { AdminGuard } from '../auth/guards/admin.guard'
 import { AuthGuard } from '../auth/guards/auth.guard'
 import { LicenseStatus } from '../licensing/licensing.constants'
 import { LicensingService } from '../licensing/licensing.service'
-import { UpsertParserRuleDto } from '../payments/payments.dto'
+import {
+  ReparseTransactionsDto,
+  TestParserRuleDto,
+  UpsertParserRuleDto,
+} from '../payments/payments.dto'
 import { PaymentsService } from '../payments/payments.service'
 import {
   AdminEmailDto,
@@ -176,11 +180,37 @@ export class AdminController {
     return this.settingsService.updateAppUpdate(body)
   }
 
-  // --- Parser Rules ---
+  // --- Parser Rules & Unparsed Inbox ---
 
   @Get('parser-rules')
   listParserRules() {
     return this.paymentsService.listAllRules()
+  }
+
+  @Get('parser-rules/unparsed')
+  listUnparsedTransactions(
+    @Query('limit') limit?: string,
+    @Query('packageName') packageName?: string,
+  ) {
+    return this.paymentsService.listUnparsedTransactions(
+      limit ? Number.parseInt(limit, 10) : 50,
+      packageName,
+    )
+  }
+
+  @Post('parser-rules/test')
+  testParserRule(@Body() dto: TestParserRuleDto) {
+    return this.paymentsService.testParserRule(dto)
+  }
+
+  @Post('parser-rules/reparse')
+  reparseUnparsedTransactions(@Body() dto: ReparseTransactionsDto) {
+    return this.paymentsService.reparseUnparsedTransactions(dto)
+  }
+
+  @Post('parser-rules/sync-defaults')
+  syncDefaultRules() {
+    return this.paymentsService.seedDefaultRules()
   }
 
   @Put('parser-rules/:provider')
@@ -190,11 +220,6 @@ export class AdminController {
     @Body() dto: UpsertParserRuleDto,
   ) {
     return this.paymentsService.upsertRule(provider, dto, req.user._id)
-  }
-
-  @Post('parser-rules/sync-defaults')
-  syncDefaultRules() {
-    return this.paymentsService.seedDefaultRules()
   }
 
   @Delete('parser-rules/:provider')

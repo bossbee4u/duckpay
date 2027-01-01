@@ -122,11 +122,43 @@ export interface ParserRuleItem {
   provider: string
   displayName: string
   packageName: string
+  packageNames?: string[]
+  region?: string
+  defaultCurrency?: string
   amountPatterns: string[]
+  currencyPatterns?: string[]
   txIdPatterns: string[]
   senderPatterns: string[]
+  incomingPatterns?: string[]
+  ignorePatterns?: string[]
   enabled: boolean
   priority: number
+}
+
+export interface UnparsedTransactionSample {
+  _id: string
+  provider: string
+  packageName: string
+  rawTitle: string
+  rawText: string
+  amount: number | null
+  currency: string
+  transactionId: string
+  senderName: string | null
+  postedAt: string
+  createdAt: string
+}
+
+export interface AdminUnparsedResponse {
+  items: UnparsedTransactionSample[]
+  total: number
+  byPackage: Array<{
+    packageName: string
+    provider: string
+    count: number
+    latestAt: string
+  }>
+  aiParserEnabled: boolean
 }
 
 export const duckpayKeys = {
@@ -138,6 +170,8 @@ export const duckpayKeys = {
     ['duckpay', 'admin', 'licenses', filters] as const,
   adminAdmins: ['duckpay', 'admin', 'admins'] as const,
   adminParserRules: ['duckpay', 'admin', 'parser-rules'] as const,
+  adminUnparsed: (packageName?: string) =>
+    ['duckpay', 'admin', 'parser-rules', 'unparsed', packageName ?? ''] as const,
 }
 
 // --- Licensing & Scoped Keys Hooks ---
@@ -454,6 +488,90 @@ export function useUpsertParserRule() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: duckpayKeys.adminParserRules })
+      qc.invalidateQueries({ queryKey: duckpayKeys.adminTelemetry })
+    },
+  })
+}
+
+export function useDeleteParserRule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (provider: string) => {
+      const { data } = await httpBrowserClient.delete(
+        ApiEndpoints.admin.deleteParserRule(provider)
+      )
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: duckpayKeys.adminParserRules })
+      qc.invalidateQueries({ queryKey: duckpayKeys.adminTelemetry })
+    },
+  })
+}
+
+export function useAdminUnparsedTransactions(
+  enabled = true,
+  packageName?: string
+) {
+  return useQuery<AdminUnparsedResponse>({
+    queryKey: duckpayKeys.adminUnparsed(packageName),
+    queryFn: async () => {
+      const { data } = await httpBrowserClient.get(
+        ApiEndpoints.admin.unparsedTransactions(packageName)
+      )
+      return data
+    },
+    enabled,
+  })
+}
+
+export function useTestParserRule() {
+  return useMutation({
+    mutationFn: async (payload: {
+      packageName: string
+      title?: string
+      text: string
+      provider?: string
+      draftRule?: ParserRuleItem
+    }) => {
+      const { data } = await httpBrowserClient.post<{
+        isIncoming: boolean
+        aiParserEnabled: boolean
+        parsed: {
+          provider: string
+          amount: number | null
+          currency: string
+          transactionId: string
+          senderName: string | null
+          status: PaymentStatus
+          txDocId: string
+          matchedByRule: boolean
+          isIncoming: boolean
+        }
+      }>(ApiEndpoints.admin.testParserRule(), payload)
+      return data
+    },
+  })
+}
+
+export function useReparseTransactions() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: {
+      packageName?: string
+      provider?: string
+      limit?: number
+    }) => {
+      const { data } = await httpBrowserClient.post<{
+        scanned: number
+        reparsed: number
+        stillUnparsed: number
+        skippedConflicts: number
+      }>(ApiEndpoints.admin.reparseTransactions(), payload)
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['duckpay', 'admin', 'parser-rules'] })
       qc.invalidateQueries({ queryKey: duckpayKeys.adminTelemetry })
     },
   })

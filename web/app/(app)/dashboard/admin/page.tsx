@@ -1,8 +1,7 @@
 'use client'
 
-import { RefreshCw, Shield, ShieldAlert } from 'lucide-react'
+import { Shield, ShieldAlert } from 'lucide-react'
 import PageHeader from '@/components/shared/page-header'
-import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -10,39 +9,21 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Switch } from '@/components/ui/switch'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useToast } from '@/hooks/use-toast'
 import { useCurrentUser } from '@/lib/api'
-import {
-  useAdminParserRules,
-  useAdminTelemetry,
-  useSyncDefaultParserRules,
-  useUpsertParserRule,
-} from '@/lib/api/duckpay'
+import { useAdminTelemetry } from '@/lib/api/duckpay'
 import AdminOrdersPanel from './orders-panel'
 import AdminUsersPanel from './users-panel'
 import AdminPlansPanel from './plans-panel'
 import AdminPaymentMethodsPanel from './payment-methods-panel'
 import AdminAppUpdatesPanel from './app-updates-panel'
+import AdminParserRulesPanel from './parser-rules-panel'
 
 export default function AdminHubPage() {
-  const { toast } = useToast()
   const { data: user, isLoading: userLoading } = useCurrentUser()
   const isAdmin = user?.role === 'ADMIN'
 
   const telemetry = useAdminTelemetry(isAdmin)
-  const parserRules = useAdminParserRules(isAdmin)
-  const syncRules = useSyncDefaultParserRules()
-  const upsertRule = useUpsertParserRule()
 
   if (userLoading) {
     return (
@@ -126,7 +107,7 @@ export default function AdminHubPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className='text-xs text-muted-foreground'>
-                Synced to Android devices
+                {telemetry.data?.payments.needsCloudParse ?? 0} unparsed waiting
               </CardContent>
             </Card>
           </div>
@@ -153,67 +134,7 @@ export default function AdminHubPage() {
         </TabsContent>
 
         <TabsContent value='rules' className='space-y-4'>
-          <Card>
-            <CardHeader className='flex flex-row items-center justify-between'>
-              <div>
-                <CardTitle className='text-base'>Parser Rules</CardTitle>
-                <CardDescription>
-                  Synced to Android devices and used for cloud fallback parsing.
-                </CardDescription>
-              </div>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() =>
-                  syncRules.mutate(undefined, {
-                    onSuccess: (res) =>
-                      toast({
-                        title: 'Synced defaults',
-                        description: `${res.seeded} added (${res.total} total).`,
-                      }),
-                  })
-                }
-              >
-                <RefreshCw className='mr-2 h-4 w-4' />
-                Sync Defaults
-              </Button>
-            </CardHeader>
-            <CardContent className='p-0'>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Provider</TableHead>
-                    <TableHead>Package</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead className='text-right'>Enabled</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(parserRules.data ?? []).map((rule) => (
-                    <TableRow key={rule.provider}>
-                      <TableCell className='font-medium'>
-                        {rule.displayName}
-                      </TableCell>
-                      <TableCell className='font-mono text-xs'>
-                        {rule.packageName}
-                      </TableCell>
-                      <TableCell className='tabular-nums'>
-                        {rule.priority}
-                      </TableCell>
-                      <TableCell className='text-right'>
-                        <Switch
-                          checked={rule.enabled}
-                          onCheckedChange={(checked) =>
-                            upsertRule.mutate({ ...rule, enabled: checked })
-                          }
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <AdminParserRulesPanel enabled={isAdmin} />
         </TabsContent>
       </Tabs>
     </div>

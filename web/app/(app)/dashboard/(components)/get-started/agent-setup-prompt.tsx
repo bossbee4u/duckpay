@@ -51,10 +51,11 @@ export function AgentSetupPromptCard() {
         <div className='space-y-1'>
           <div className='flex items-center gap-2'>
             <Bot className='h-5 w-5 text-primary' />
-            <CardTitle className='text-base'>AI Agent Setup Prompt</CardTitle>
+            <CardTitle className='text-base'>Connect your store with AI</CardTitle>
           </div>
           <CardDescription>
-            Copy prompt for your coding agent to integrate into your store.
+            Paste this ready-made prompt into your AI coding tool to add DuckPay
+            to your store checkout automatically.
           </CardDescription>
         </div>
         <Button size='sm' onClick={handleCopy}>
@@ -88,7 +89,7 @@ export function AgentSetupPromptCard() {
             onCheckedChange={setIncludeWebhook}
           />
           <Label htmlFor='agent-prompt-webhook' className='text-xs text-muted-foreground'>
-            Include webhooks
+            Include automatic store alerts
           </Label>
         </div>
       </CardContent>

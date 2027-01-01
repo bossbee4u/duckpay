@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common'
 import { OnEvent } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/mongoose'
@@ -16,6 +17,7 @@ import {
 import { LicensingService } from '../licensing/licensing.service'
 import { WebhookEvent } from '../webhook/webhook-event.enum'
 import { WebhookService } from '../webhook/webhook.service'
+import { CloudParserService } from './cloud-parser.service'
 import {
   DEFAULT_PARSER_RULES,
   ParserRuleDefinition,
@@ -24,11 +26,14 @@ import {
   PaymentTransactionStatus,
   buildTxDocId,
   isIncomingPaymentNotification,
+  normalizeCurrency,
   parsePaymentNotification,
 } from './parser-engine'
 import {
   IngestPaymentDto,
   PaymentHeartbeatDto,
+  ReparseTransactionsDto,
+  TestParserRuleDto,
   UpsertParserRuleDto,
   VerifyPaymentDto,
 } from './payments.dto'
@@ -85,6 +90,8 @@ export class PaymentsService implements OnModuleInit {
     private readonly deviceModel: Model<DeviceDocument>,
     private readonly licensingService: LicensingService,
     private readonly webhookService: WebhookService,
+    @Optional()
+    private readonly cloudParserService?: CloudParserService,
   ) {}
 
   async onModuleInit() {
@@ -164,9 +171,15 @@ export class PaymentsService implements OnModuleInit {
       provider: r.provider,
       displayName: r.displayName,
       packageName: r.packageName,
-      amountPatterns: r.amountPatterns,
-      txIdPatterns: r.txIdPatterns,
-      senderPatterns: r.senderPatterns,
+      packageNames: r.packageNames ?? [],
+      region: r.region ?? 'PK',
+      defaultCurrency: r.defaultCurrency ?? 'PKR',
+      amountPatterns: r.amountPatterns ?? [],
+      currencyPatterns: r.currencyPatterns ?? [],
+      txIdPatterns: r.txIdPatterns ?? [],
+      senderPatterns: r.senderPatterns ?? [],
+      incomingPatterns: r.incomingPatterns ?? [],
+      ignorePatterns: r.ignorePatterns ?? [],
       enabled: r.enabled,
       priority: r.priority,
     }))
@@ -182,6 +195,15 @@ export class PaymentsService implements OnModuleInit {
     updatedBy: string | Types.ObjectId,
   ) {
     assertPackageAllowed(dto.packageName)
+    const extraPackages = (dto.packageNames ?? [])
+      .map((p) => p.trim().toLowerCase())
+      .filter(Boolean)
+    for (const pkg of extraPackages) {
+      assertPackageAllowed(pkg)
+    }
+    const primaryPkg = dto.packageName.trim().toLowerCase()
+    const mergedPackages = Array.from(new Set([primaryPkg, ...extraPackages]))
+
     const slug = provider.trim().toLowerCase()
     if (!/^[a-z0-9_-]{2,40}$/.test(slug)) {
       throw new BadRequestException({ error: 'Invalid provider slug' })
@@ -192,10 +214,16 @@ export class PaymentsService implements OnModuleInit {
         $set: {
           provider: slug,
           displayName: dto.displayName.trim(),
-          packageName: dto.packageName.trim().toLowerCase(),
+          packageName: primaryPkg,
+          packageNames: mergedPackages,
+          region: (dto.region?.trim() || 'PK').toUpperCase(),
+          defaultCurrency: normalizeCurrency(dto.defaultCurrency, 'PKR'),
           amountPatterns: dto.amountPatterns,
+          currencyPatterns: dto.currencyPatterns ?? [],
           txIdPatterns: dto.txIdPatterns,
           senderPatterns: dto.senderPatterns,
+          incomingPatterns: dto.incomingPatterns ?? [],
+          ignorePatterns: dto.ignorePatterns ?? [],
           enabled: dto.enabled ?? true,
           priority: dto.priority ?? 50,
           updatedBy: new Types.ObjectId(updatedBy),
@@ -215,12 +243,184 @@ export class PaymentsService implements OnModuleInit {
     return { deleted: true }
   }
 
+  async listUnparsedTransactions(limit = 50, packageName?: string) {
+    const safeLimit = Math.min(200, Math.max(1, limit))
+    const filter: Record<string, any> = {
+      status: PaymentTransactionStatus.NEEDS_CLOUD_PARSE,
+    }
+    if (packageName?.trim()) {
+      filter.packageName = packageName.trim().toLowerCase()
+    }
+    const [items, total] = await Promise.all([
+      this.txModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .limit(safeLimit)
+        .select(
+          '_id provider packageName rawTitle rawText amount currency transactionId senderName postedAt createdAt',
+        )
+        .lean(),
+      this.txModel.countDocuments(filter),
+    ])
+
+    // Group counts by packageName for quick triage in Admin UI
+    const byPackageMap = new Map<
+      string,
+      { packageName: string; provider: string; count: number; latestAt: Date }
+    >()
+    for (const item of items) {
+      const existing = byPackageMap.get(item.packageName)
+      if (existing) {
+        existing.count += 1
+      } else {
+        byPackageMap.set(item.packageName, {
+          packageName: item.packageName,
+          provider: item.provider,
+          count: 1,
+          latestAt: item.createdAt ?? item.postedAt,
+        })
+      }
+    }
+
+    return {
+      items,
+      total,
+      byPackage: Array.from(byPackageMap.values()).sort((a, b) => b.count - a.count),
+      aiParserEnabled: this.cloudParserService?.isEnabled() ?? false,
+    }
+  }
+
+  async testParserRule(dto: TestParserRuleDto) {
+    const activeRules = await this.getActiveRules()
+    let rulesToUse: ParserRuleDefinition[] = activeRules
+
+    if (dto.draftRule) {
+      const draftSlug = (
+        dto.draftRule.provider?.trim() ||
+        dto.provider?.trim() ||
+        dto.packageName.split('.').pop() ||
+        'draft'
+      )
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '')
+      const draftRuleDef: ParserRuleDefinition = {
+        provider: draftSlug || 'draft',
+        displayName: dto.draftRule.displayName || draftSlug,
+        packageName: dto.draftRule.packageName.trim().toLowerCase(),
+        packageNames: dto.draftRule.packageNames ?? [
+          dto.draftRule.packageName.trim().toLowerCase(),
+        ],
+        region: (dto.draftRule.region || 'PK').toUpperCase(),
+        defaultCurrency: normalizeCurrency(dto.draftRule.defaultCurrency, 'PKR'),
+        amountPatterns: dto.draftRule.amountPatterns ?? [],
+        currencyPatterns: dto.draftRule.currencyPatterns ?? [],
+        txIdPatterns: dto.draftRule.txIdPatterns ?? [],
+        senderPatterns: dto.draftRule.senderPatterns ?? [],
+        incomingPatterns: dto.draftRule.incomingPatterns ?? [],
+        ignorePatterns: dto.draftRule.ignorePatterns ?? [],
+        enabled: true,
+        priority: 1000,
+      }
+      rulesToUse = [
+        draftRuleDef,
+        ...activeRules.filter((r) => r.provider !== draftRuleDef.provider),
+      ]
+    }
+
+    const parsed = parsePaymentNotification({
+      provider: dto.provider,
+      packageName: dto.packageName,
+      title: dto.title ?? '',
+      text: dto.text,
+      rules: rulesToUse,
+    })
+
+    return {
+      isIncoming: parsed.isIncoming,
+      parsed,
+      aiParserEnabled: this.cloudParserService?.isEnabled() ?? false,
+    }
+  }
+
+  async reparseUnparsedTransactions(dto: ReparseTransactionsDto) {
+    const rules = await this.getActiveRules()
+    const limit = Math.min(500, Math.max(1, dto.limit ?? 100))
+    const filter: Record<string, any> = {
+      status: PaymentTransactionStatus.NEEDS_CLOUD_PARSE,
+    }
+    if (dto.packageName?.trim()) {
+      filter.packageName = dto.packageName.trim().toLowerCase()
+    }
+    if (dto.provider?.trim()) {
+      filter.provider = dto.provider.trim().toLowerCase()
+    }
+
+    const docs = await this.txModel.find(filter).sort({ createdAt: -1 }).limit(limit)
+    let reparsed = 0
+    let stillUnparsed = 0
+    let skippedConflicts = 0
+
+    for (const doc of docs) {
+      const parsed = parsePaymentNotification({
+        packageName: doc.packageName,
+        title: doc.rawTitle ?? '',
+        text: doc.rawText ?? '',
+        postedAt: doc.postedAt,
+        rules,
+      })
+
+      if (!parsed.matchedByRule) {
+        stillUnparsed += 1
+        continue
+      }
+
+      const newTxDocId = buildTxDocId(parsed.provider, parsed.transactionId)
+      if (newTxDocId !== doc.txDocId) {
+        const collision = await this.txModel.exists({
+          user: doc.user,
+          txDocId: newTxDocId,
+          _id: { $ne: doc._id },
+        })
+        if (collision) {
+          skippedConflicts += 1
+          continue
+        }
+      }
+
+      doc.provider = parsed.provider
+      doc.amount = parsed.amount
+      doc.currency = parsed.currency
+      doc.transactionId = parsed.transactionId
+      doc.txDocId = newTxDocId
+      if (parsed.senderName) doc.senderName = parsed.senderName
+      doc.status = PaymentTransactionStatus.CLOUD_PARSED
+      doc.parseSource = 'RULE'
+      await doc.save()
+      reparsed += 1
+    }
+
+    return {
+      scanned: docs.length,
+      reparsed,
+      stillUnparsed,
+      skippedConflicts,
+    }
+  }
+
   async ingestNotification(
     userId: string | Types.ObjectId,
     dto: IngestPaymentDto,
   ) {
     assertPackageAllowed(dto.packageName)
-    if (!isIncomingPaymentNotification(dto.title ?? '', dto.text)) {
+    const rules = await this.getActiveRules()
+    const normalizedPkg = dto.packageName.trim().toLowerCase()
+    const matchedRule = rules.find(
+      (r) =>
+        r.packageName.toLowerCase() === normalizedPkg ||
+        r.packageNames?.some((p) => p.toLowerCase() === normalizedPkg),
+    )
+
+    if (!isIncomingPaymentNotification(dto.title ?? '', dto.text, matchedRule)) {
       return {
         transaction: null,
         deduplicated: false,
@@ -229,7 +429,6 @@ export class PaymentsService implements OnModuleInit {
       }
     }
     const uid = new Types.ObjectId(userId)
-    const rules = await this.getActiveRules()
     const postedAt = dto.postedAt ? new Date(dto.postedAt) : new Date()
 
     const parsed = parsePaymentNotification({
@@ -241,10 +440,56 @@ export class PaymentsService implements OnModuleInit {
       rules,
     })
 
-    const amount = dto.amount ?? parsed.amount
-    const transactionId =
+    let amount = dto.amount ?? parsed.amount
+    let currency = normalizeCurrency(dto.currency ?? parsed.currency, 'PKR')
+    let transactionId =
       dto.transactionId?.trim().toUpperCase() || parsed.transactionId
-    const senderName = dto.senderName?.trim() || parsed.senderName
+    let senderName = dto.senderName?.trim() || parsed.senderName
+    let parseSource: 'RULE' | 'AI_CLOUD' | 'CLIENT' | null =
+      dto.amount && dto.transactionId
+        ? 'CLIENT'
+        : parsed.matchedByRule
+          ? 'RULE'
+          : null
+
+    // Layer-2 optional Cloud AI fallback when Layer-1 rules could not parse
+    const needsAiFallback =
+      (!amount || amount <= 0 || transactionId.startsWith('RAW_')) &&
+      this.cloudParserService?.isEnabled()
+    if (needsAiFallback) {
+      const aiResult = await this.cloudParserService!.parseWithAi({
+        packageName: dto.packageName,
+        title: dto.title ?? '',
+        text: dto.text,
+        defaultCurrency: parsed.currency,
+      })
+      if (aiResult && !aiResult.isIncomingPayment) {
+        return {
+          transaction: null,
+          deduplicated: false,
+          ignored: true,
+          reason: 'AI_FILTERED_NON_PAYMENT',
+        }
+      }
+      if (aiResult) {
+        if ((!amount || amount <= 0) && aiResult.amount) {
+          amount = aiResult.amount
+        }
+        if (aiResult.currency) {
+          currency = aiResult.currency
+        }
+        if (transactionId.startsWith('RAW_') && aiResult.transactionId) {
+          transactionId = aiResult.transactionId
+        }
+        if (!senderName && aiResult.senderName) {
+          senderName = aiResult.senderName
+        }
+        if (amount && amount > 0 && !transactionId.startsWith('RAW_')) {
+          parseSource = 'AI_CLOUD'
+        }
+      }
+    }
+
     const txDocId = buildTxDocId(parsed.provider, transactionId)
 
     const existing = await this.txModel.findOne({ user: uid, txDocId })
@@ -284,8 +529,9 @@ export class PaymentsService implements OnModuleInit {
     } else if (dto.amount && dto.transactionId) {
       status = PaymentTransactionStatus.PARSED
     } else if (
-      dto.clientStatus === PaymentTransactionStatus.NEEDS_CLOUD_PARSE &&
-      parsed.matchedByRule
+      (dto.clientStatus === PaymentTransactionStatus.NEEDS_CLOUD_PARSE &&
+        parsed.matchedByRule) ||
+      parseSource === 'AI_CLOUD'
     ) {
       status = PaymentTransactionStatus.CLOUD_PARSED
     } else if (amount && amount > 0 && !transactionId.startsWith('RAW_')) {
@@ -299,14 +545,15 @@ export class PaymentsService implements OnModuleInit {
       txDocId,
       deviceId: dto.deviceId,
       provider: parsed.provider,
-      packageName: dto.packageName.trim().toLowerCase(),
+      packageName: normalizedPkg,
       amount: amount ?? null,
-      currency: 'PKR',
+      currency,
       transactionId,
       senderName: senderName ?? null,
       rawTitle: (dto.title ?? '').slice(0, 300),
       rawText: dto.text.slice(0, 2000),
       status,
+      parseSource,
       postedAt,
     })
 

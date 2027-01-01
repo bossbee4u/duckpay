@@ -42,6 +42,11 @@ export class IngestPaymentDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(10)
+  currency?: string
+
+  @IsOptional()
+  @IsString()
   @MaxLength(80)
   transactionId?: string
 
@@ -134,9 +139,29 @@ export class UpsertParserRuleDto {
   @MaxLength(160)
   packageName: string
 
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  packageNames?: string[]
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  region?: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  defaultCurrency?: string
+
   @IsArray()
   @IsString({ each: true })
   amountPatterns: string[]
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  currencyPatterns?: string[]
 
   @IsArray()
   @IsString({ each: true })
@@ -147,6 +172,16 @@ export class UpsertParserRuleDto {
   senderPatterns: string[]
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  incomingPatterns?: string[]
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  ignorePatterns?: string[]
+
+  @IsOptional()
   @IsBoolean()
   enabled?: boolean
 
@@ -155,4 +190,46 @@ export class UpsertParserRuleDto {
   @Min(0)
   @Max(1000)
   priority?: number
+}
+
+export class TestParserRuleDto {
+  @IsString()
+  @MaxLength(160)
+  packageName: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  title?: string
+
+  @IsString()
+  @MaxLength(2000)
+  text: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  provider?: string
+
+  /** Optional draft rule override to test before saving */
+  @IsOptional()
+  draftRule?: UpsertParserRuleDto & { provider?: string }
+}
+
+export class ReparseTransactionsDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  packageName?: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  provider?: string
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(500)
+  limit?: number
 }

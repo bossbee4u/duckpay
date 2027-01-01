@@ -65,6 +65,9 @@ export class PaymentTransaction {
   @Prop({ type: Date, default: null })
   webhookDispatchedAt?: Date | null
 
+  @Prop({ type: String, default: null, maxlength: 24 })
+  parseSource?: 'RULE' | 'AI_CLOUD' | 'CLIENT' | 'MANUAL' | null
+
   createdAt?: Date
   updatedAt?: Date
 }
@@ -76,3 +79,4 @@ PaymentTransactionSchema.index({ user: 1, txDocId: 1 }, { unique: true })
 PaymentTransactionSchema.index({ user: 1, createdAt: -1 })
 PaymentTransactionSchema.index({ user: 1, transactionId: 1 })
 PaymentTransactionSchema.index({ user: 1, status: 1, claimedAt: -1 })
+PaymentTransactionSchema.index({ status: 1, createdAt: -1 })
