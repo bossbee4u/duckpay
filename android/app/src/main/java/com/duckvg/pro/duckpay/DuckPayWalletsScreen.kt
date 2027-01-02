@@ -71,6 +71,18 @@ private object InstalledAppsCache {
 }
 
 /**
+ * Filters a saved package set to only packages currently installed on this device.
+ */
+fun filterInstalledPackages(context: android.content.Context, packages: Set<String>): Set<String> {
+    if (packages.isEmpty()) return emptySet()
+    val pm = context.packageManager
+    return packages.filter { pkg ->
+        !SecurityGuards.isBlocked(pkg) &&
+            runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
+    }.toSet()
+}
+
+/**
  * Displays real installed launchable apps on the device, grouped into
  * "WATCHING" and "ALL INSTALLED APPS" sections for fast scanning.
  * All labels and icons are preloaded once on Dispatchers.IO and cached in memory
@@ -148,7 +160,7 @@ fun DuckPayWalletsScreen(
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                     Text(
-                        text = "${selectedPackages.size} enabled",
+                        text = "${watchingApps.size} enabled",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = Orange700,

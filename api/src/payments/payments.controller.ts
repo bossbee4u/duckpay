@@ -53,6 +53,13 @@ export class PaymentsController {
 
   @ApiSecurity('x-api-key')
   @UseGuards(DeviceIngestGuard)
+  @Post('test-ping')
+  async testPing(@Req() req: any, @Body() dto: PaymentHeartbeatDto) {
+    return this.paymentsService.sendTestPing(req.user._id, dto)
+  }
+
+  @ApiSecurity('x-api-key')
+  @UseGuards(DeviceIngestGuard)
   @Get('parser-rules')
   async getParserRules() {
     return { rules: await this.paymentsService.getActiveRules() }

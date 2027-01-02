@@ -20,10 +20,7 @@ object SecurityGuards {
         PresetWallet("nayapay", "NayaPay", "NP", "com.nayapay.app"),
     )
 
-    val DEFAULT_SELECTED_PACKAGES: Set<String> = setOf(
-        "pk.com.telenor.phoenix",
-        "com.techlogix.mobilinkcustomer",
-    )
+    val DEFAULT_SELECTED_PACKAGES: Set<String> = emptySet()
 
     // 17 hardcoded blocked messaging, SMS, and authenticator packages
     val BLOCKED_PACKAGES: Set<String> = setOf(

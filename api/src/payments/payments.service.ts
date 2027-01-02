@@ -509,6 +509,7 @@ export class PaymentsService implements OnModuleInit {
       const startOfMonth = getStartOfUtcMonth()
       const capturedThisMonth = await this.txModel.countDocuments({
         user: uid,
+        isTest: { $ne: true },
         status: {
           $in: [
             PaymentTransactionStatus.PARSED,
@@ -631,6 +632,7 @@ export class PaymentsService implements OnModuleInit {
 
     const baseFilter: Record<string, any> = {
       user: uid,
+      isTest: { $ne: true },
       status: {
         $in: [
           PaymentTransactionStatus.PARSED,
@@ -730,6 +732,7 @@ export class PaymentsService implements OnModuleInit {
     const tx = await this.txModel
       .findOne({
         user: uid,
+        isTest: { $ne: true },
         transactionId: transactionId.trim().toUpperCase(),
         status: { $ne: PaymentTransactionStatus.QUOTA_LOCKED },
         ...(provider && { provider: provider.trim().toLowerCase() }),
@@ -758,21 +761,35 @@ export class PaymentsService implements OnModuleInit {
     const uid = new Types.ObjectId(userId)
     const page = Math.max(1, query.page ?? 1)
     const limit = Math.min(100, Math.max(1, query.limit ?? 25))
+    const now = new Date()
+    const andClauses: Record<string, any>[] = [
+      {
+        $or: [
+          { expiresAt: null },
+          { expiresAt: { $exists: false } },
+          { expiresAt: { $gt: now } },
+        ],
+      },
+    ]
     const filter: Record<string, any> = { user: uid }
     if (query.excludeQuotaLocked) {
       filter.status = { $ne: PaymentTransactionStatus.QUOTA_LOCKED }
+      filter.isTest = { $ne: true }
     } else if (query.status) {
       filter.status = query.status
     }
     if (query.provider?.trim()) filter.provider = query.provider.trim().toLowerCase()
     if (query.search?.trim()) {
       const escaped = escapeRegex(query.search.trim())
-      filter.$or = [
-        { transactionId: { $regex: escaped, $options: 'i' } },
-        { senderName: { $regex: escaped, $options: 'i' } },
-        { rawText: { $regex: escaped, $options: 'i' } },
-      ]
+      andClauses.push({
+        $or: [
+          { transactionId: { $regex: escaped, $options: 'i' } },
+          { senderName: { $regex: escaped, $options: 'i' } },
+          { rawText: { $regex: escaped, $options: 'i' } },
+        ],
+      })
     }
+    filter.$and = andClauses
     const startOfMonth = getStartOfUtcMonth()
     const [items, total, quotaLockedCount, monthlyCapturedCount] =
       await Promise.all([
@@ -789,6 +806,7 @@ export class PaymentsService implements OnModuleInit {
         }),
         this.txModel.countDocuments({
           user: uid,
+          isTest: { $ne: true },
           status: { $ne: PaymentTransactionStatus.QUOTA_LOCKED },
           createdAt: { $gte: startOfMonth },
         }),
@@ -834,6 +852,59 @@ export class PaymentsService implements OnModuleInit {
       )
     }
     return { ok: true, serverTime: new Date().toISOString() }
+  }
+
+  /**
+   * Sends a dummy test payment notification from Android Settings to confirm
+   * end-to-end connectivity in the web dashboard. Automatically expires and
+   * is deleted by MongoDB TTL index after 15 minutes; never counts toward quota.
+   */
+  async sendTestPing(
+    userId: string | Types.ObjectId,
+    dto: PaymentHeartbeatDto,
+  ) {
+    await this.recordHeartbeat(userId, dto)
+
+    const uid = new Types.ObjectId(userId)
+    const now = new Date()
+    const expiresAt = new Date(now.getTime() + 15 * 60 * 1000)
+    const suffix = Math.floor(100000 + Math.random() * 900000).toString()
+    const transactionId = `TEST-${suffix}`
+    const txDocId = `test_${now.getTime()}_${suffix}`
+
+    const doc = await this.txModel.create({
+      user: uid,
+      txDocId,
+      deviceId: dto.deviceId || 'android-device',
+      provider: 'test',
+      packageName: 'com.duckvg.pro',
+      amount: 100,
+      currency: 'PKR',
+      transactionId,
+      senderName: 'DuckVG Test Ping',
+      rawTitle: 'Test Payment Notification',
+      rawText:
+        'Dummy test payment sent from Android Settings. Auto-deletes after 15 minutes.',
+      status: PaymentTransactionStatus.PARSED,
+      parseSource: 'CLIENT',
+      postedAt: now,
+      isTest: true,
+      expiresAt,
+    })
+
+    return {
+      ok: true,
+      serverTime: now.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      transaction: {
+        id: doc._id?.toString(),
+        txDocId: doc.txDocId,
+        provider: doc.provider,
+        amount: doc.amount,
+        currency: doc.currency,
+        transactionId: doc.transactionId,
+      },
+    }
   }
 
   async sendTestPaymentWebhook(userId: string | Types.ObjectId) {

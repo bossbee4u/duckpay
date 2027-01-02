@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -149,20 +151,29 @@ class DuckPayMainActivity : ComponentActivity() {
         settings = DuckPaySettingsManager(applicationContext)
         logStore = DuckPayActivityLogStore(applicationContext)
 
-        // Seed BuildConfig API URL on first launch or migrate old local dev URL.
+        // Seed BuildConfig API URL on first launch or migrate any stale/cleartext dev URL.
         val currentUrl = settings.apiBaseUrl
         if (
             currentUrl.isBlank() ||
-            currentUrl.contains("192.168.119.210") ||
-            currentUrl.contains("localhost:3001") ||
-            currentUrl.contains("10.0.2.2:3001")
+            !currentUrl.startsWith("https://") ||
+            currentUrl.contains("192.168.") ||
+            currentUrl.contains("localhost") ||
+            currentUrl.contains("10.0.2.2")
         ) {
             settings.apiBaseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
         }
 
         setContent {
-            TextbeeTheme {
+            TextbeeTheme(darkTheme = false) {
                 var isLinked by remember { mutableStateOf(settings.getDeviceKey().isNotBlank()) }
+                var forcedUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+                var forcedUpdateError by remember { mutableStateOf<String?>(null) }
+
+                LaunchedEffect(resumeTick) {
+                    val info = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+                    forcedUpdate = if (info?.forceUpdate == true) info else null
+                }
+
                 if (!isLinked) {
                     DuckPayLoginScreen(
                         settings = settings,
@@ -181,6 +192,53 @@ class DuckPayMainActivity : ComponentActivity() {
                         onUnlinked = {
                             DuckPayForegroundService.stop(applicationContext)
                             isLinked = false
+                        },
+                    )
+                }
+
+                forcedUpdate?.let { info ->
+                    val ctx = LocalContext.current
+                    AlertDialog(
+                        onDismissRequest = {},
+                        properties = DialogProperties(
+                            dismissOnBackPress = false,
+                            dismissOnClickOutside = false,
+                        ),
+                        title = {
+                            Text(
+                                text = "Update Required · v${info.versionName}",
+                                fontWeight = FontWeight.Bold,
+                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = info.releaseNotes,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                forcedUpdateError?.let { err ->
+                                    Text(
+                                        text = err,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    forcedUpdateError = null
+                                    val opened = DuckPayUpdater.openUpdateUrl(ctx, info.apkUrl)
+                                    if (!opened) {
+                                        forcedUpdateError = "Could not open download link."
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Download Update")
+                            }
                         },
                     )
                 }
@@ -236,13 +294,14 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
     }
 }
 
-private suspend fun sendHeartbeatPing(
+private suspend fun sendTestPaymentPing(
     apiBaseUrl: String,
     deviceKey: String,
     deviceId: String,
+    logStore: DuckPayActivityLogStore,
 ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     if (deviceKey.isBlank()) return@withContext false to "Device key missing"
-    val url = "${apiBaseUrl.trimEnd('/')}/payments/heartbeat"
+    val url = "${apiBaseUrl.trimEnd('/')}/payments/test-ping"
     val body = JSONObject().apply {
         put("deviceId", deviceId)
         put("appVersionName", BuildConfig.VERSION_NAME)
@@ -257,8 +316,25 @@ private suspend fun sendHeartbeatPing(
             .post(body)
             .build()
         heartbeatHttpClient.newCall(req).execute().use { resp ->
-            if (resp.isSuccessful) true to "Connected (HTTP ${resp.code})"
-            else false to "Server returned HTTP ${resp.code}"
+            val raw = resp.body?.string().orEmpty()
+            if (resp.isSuccessful) {
+                val txObj = runCatching { JSONObject(raw).optJSONObject("transaction") }.getOrNull()
+                val txId = txObj?.optString("transactionId").orEmpty().ifBlank { "TEST-PING" }
+                val txDocId = txObj?.optString("txDocId").orEmpty().ifBlank { "test_${System.currentTimeMillis()}" }
+                logStore.append(
+                    AlertLogEntry(
+                        txDocId = txDocId,
+                        provider = "Test Ping",
+                        amount = 100.0,
+                        transactionId = txId,
+                        badge = "Sent",
+                        postedAtMillis = System.currentTimeMillis(),
+                    )
+                )
+                true to "Test payment sent ($txId) · Check Dashboard (auto-deletes in 15m)"
+            } else {
+                false to "Server returned HTTP ${resp.code}"
+            }
         }
     } catch (e: Exception) {
         false to (e.message ?: "Network error")
@@ -367,7 +443,9 @@ private fun DuckPayShell(
     val context = LocalContext.current
     var activeTab by remember { mutableStateOf(DuckPayTab.HOME) }
     var forwardingEnabled by remember { mutableStateOf(settings.forwardingEnabled) }
-    var selectedPackages by remember { mutableStateOf(settings.selectedPackages) }
+    var selectedPackages by remember {
+        mutableStateOf(filterInstalledPackages(context, settings.selectedPackages))
+    }
     val logChangeTick by DuckPayActivityLogStore.changes.collectAsState()
     var logs by remember { mutableStateOf(logStore.getRecent(50)) }
 
@@ -392,7 +470,11 @@ private fun DuckPayShell(
 
     LaunchedEffect(resumeTick, activeTab, logChangeTick) {
         logs = logStore.getRecent(50)
-        selectedPackages = settings.selectedPackages
+        val installedSelected = filterInstalledPackages(context, settings.selectedPackages)
+        if (installedSelected != settings.selectedPackages) {
+            settings.selectedPackages = installedSelected
+        }
+        selectedPackages = installedSelected
         forwardingEnabled = settings.forwardingEnabled
     }
 
@@ -456,6 +538,7 @@ private fun DuckPayShell(
 
                 DuckPayTab.SETTINGS -> DuckPaySettingsScreen(
                     settings = settings,
+                    logStore = logStore,
                     forwardingEnabled = forwardingEnabled,
                     onToggleForwarding = { enabled ->
                         forwardingEnabled = enabled
@@ -927,6 +1010,7 @@ private fun MetricChip(
 @Composable
 private fun DuckPaySettingsScreen(
     settings: DuckPaySettingsManager,
+    logStore: DuckPayActivityLogStore,
     forwardingEnabled: Boolean,
     onToggleForwarding: (Boolean) -> Unit,
     selectedCount: Int,
@@ -955,6 +1039,9 @@ private fun DuckPaySettingsScreen(
     var keepAlive by remember { mutableStateOf(settings.forwardingEnabled) }
     var pinging by remember { mutableStateOf(false) }
     var pingStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateCheckResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    var updateOpenError by remember { mutableStateOf<String?>(null) }
     var showUnlinkDialog by remember { mutableStateOf(false) }
 
     val notifPermLauncher = rememberLauncherForActivityResult(
@@ -1055,10 +1142,11 @@ private fun DuckPaySettingsScreen(
                                 pinging = true
                                 pingStatus = null
                                 scope.launch {
-                                    pingStatus = sendHeartbeatPing(
+                                    pingStatus = sendTestPaymentPing(
                                         apiBaseUrl = settings.apiBaseUrl,
                                         deviceKey = settings.getDeviceKey(),
                                         deviceId = settings.deviceId,
+                                        logStore = logStore,
                                     )
                                     pinging = false
                                 }
@@ -1068,7 +1156,7 @@ private fun DuckPaySettingsScreen(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
                             Text(
-                                text = if (pinging) "Pinging..." else "Test Ping",
+                                text = if (pinging) "Sending..." else "Test Ping",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -1187,6 +1275,118 @@ private fun DuckPaySettingsScreen(
                                 }
                             },
                         )
+                    }
+                }
+            }
+        }
+
+        item(key = "section_updates") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsSectionHeader("APP UPDATES")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Check for Updates",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = when (val res = updateCheckResult) {
+                                        is UpdateCheckResult.Available -> "v${res.info.versionName} available"
+                                        is UpdateCheckResult.UpToDate -> "Up to date · v${res.currentVersionName}"
+                                        is UpdateCheckResult.Failed -> res.message
+                                        null -> "Installed: v${BuildConfig.VERSION_NAME}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = when (updateCheckResult) {
+                                        is UpdateCheckResult.Available -> MaterialTheme.colorScheme.primary
+                                        is UpdateCheckResult.UpToDate -> StatusColors.onSuccessContainer
+                                        is UpdateCheckResult.Failed -> MaterialTheme.colorScheme.error
+                                        null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+
+                            val availableInfo = (updateCheckResult as? UpdateCheckResult.Available)?.info
+                            if (availableInfo != null) {
+                                Button(
+                                    onClick = {
+                                        updateOpenError = null
+                                        val opened = DuckPayUpdater.openUpdateUrl(context, availableInfo.apkUrl)
+                                        if (!opened) {
+                                            updateOpenError = "Could not open download link."
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = "Update",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    enabled = !checkingUpdate,
+                                    onClick = {
+                                        checkingUpdate = true
+                                        updateOpenError = null
+                                        scope.launch {
+                                            updateCheckResult = DuckPayUpdater.checkForUpdateDetailed(settings.apiBaseUrl)
+                                            checkingUpdate = false
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = if (checkingUpdate) "Checking..." else "Check",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+
+                        val availableInfo = (updateCheckResult as? UpdateCheckResult.Available)?.info
+                        if (availableInfo != null && availableInfo.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = availableInfo.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        updateOpenError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
@@ -1347,21 +1547,25 @@ private fun DuckPayLinkDeviceCard(
     var pollToken by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    var isError by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     val requestPairingCode: () -> Unit = {
         busy = true
         copied = false
-        message = "Requesting pairing code..."
+        isError = false
+        message = "Connecting to server..."
         scope.launch {
             DuckPayPairingClient.startCodePairing(settings.apiBaseUrl)
                 .onSuccess {
                     activeCode = it.displayCode
                     pollToken = it.pollToken
+                    isError = false
                     message = "Waiting for approval in browser..."
                 }
                 .onFailure {
-                    message = it.message ?: "Could not start pairing"
+                    isError = true
+                    message = it.message ?: "Could not start pairing. Check internet & retry."
                 }
             busy = false
         }
@@ -1490,27 +1694,40 @@ private fun DuckPayLinkDeviceCard(
                     // OTP Box (no label above and no description below per design approval)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = OrangeLight,
-                        border = BorderStroke(1.dp, Orange700.copy(alpha = 0.2f)),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = activeCode ?: "— — —",
-                                style = MaterialTheme.typography.headlineMedium,
+                                text = when {
+                                    activeCode != null -> activeCode!!
+                                    busy -> "•••-•••"
+                                    else -> "•••-•••"
+                                },
+                                fontSize = 22.sp,
+                                lineHeight = 28.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 2.sp,
-                                color = Orange900,
+                                letterSpacing = 1.5.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
+                                color = if (activeCode != null) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.45f)
+                                },
+                                modifier = Modifier.weight(1f),
                             )
 
                             if (activeCode != null) {
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -1558,18 +1775,30 @@ private fun DuckPayLinkDeviceCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(
-                                    color = if (pollToken != null) Orange700 else MaterialTheme.colorScheme.outline,
-                                    shape = CircleShape,
-                                ),
-                        )
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(
+                                        color = when {
+                                            isError -> MaterialTheme.colorScheme.error
+                                            pollToken != null -> Orange700
+                                            else -> MaterialTheme.colorScheme.outline
+                                        },
+                                        shape = CircleShape,
+                                    ),
+                            )
+                        }
                         Text(
                             text = message ?: "Tap below to generate a pairing code.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -1584,8 +1813,20 @@ private fun DuckPayLinkDeviceCard(
                     .fillMaxWidth()
                     .height(52.dp),
             ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
                 Text(
-                    text = if (activeCode != null) "Generate New Code" else "Get Pairing Code",
+                    text = when {
+                        busy -> "Generating Code..."
+                        activeCode != null -> "Generate New Code"
+                        else -> "Get Pairing Code"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )

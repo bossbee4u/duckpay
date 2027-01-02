@@ -40,16 +40,19 @@ object DuckPayPairingClient {
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val client = OkHttpClient.Builder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(35, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
     suspend fun startCodePairing(apiBaseUrl: String): Result<PairingStartResult> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val base = apiBaseUrl.trimEnd('/')
+                val base = apiBaseUrl.trimEnd('/').ifBlank {
+                    BuildConfig.API_BASE_URL.trimEnd('/')
+                }
                 val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
                 val brand = Build.BRAND?.takeIf { it.isNotBlank() } ?: "Android"
                 val manufacturer = Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: brand
@@ -70,30 +73,39 @@ object DuckPayPairingClient {
                     .post(payload.toRequestBody(jsonType))
                     .build()
 
-                client.newCall(req).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        val msg = runCatching { JSONObject(raw).optString("error") }
-                            .getOrNull()
-                            .takeUnless { it.isNullOrBlank() }
-                            ?: "Server returned HTTP ${resp.code}"
-                        error(msg)
+                var lastError: Exception? = null
+                for (attempt in 1..2) {
+                    try {
+                        client.newCall(req).execute().use { resp ->
+                            val raw = resp.body?.string().orEmpty()
+                            if (!resp.isSuccessful) {
+                                val parsed = runCatching { JSONObject(raw) }.getOrNull()
+                                val msg = parsed?.optString("error")?.takeIf { it.isNotBlank() }
+                                    ?: parsed?.optString("message")?.takeIf { it.isNotBlank() }
+                                    ?: "Server returned HTTP ${resp.code}"
+                                error(msg)
+                            }
+                            val data = JSONObject(raw).getJSONObject("data")
+                            val rawDisplay = data.optString("displayCode").trim()
+                            val rawCode = data.optString("code").trim()
+                            val code = rawCode.ifBlank { rawDisplay.replace("-", "") }
+                            if (code.isBlank()) error("Server did not return a pairing code")
+                            val formatted = rawDisplay.ifBlank {
+                                if (code.length == 6) "${code.substring(0, 3)}-${code.substring(3)}" else code
+                            }
+                            return@runCatching PairingStartResult(
+                                code = code,
+                                displayCode = formatted,
+                                pollToken = data.getString("pollToken"),
+                                pollIntervalSeconds = data.optInt("pollIntervalSeconds", 3).coerceAtLeast(2),
+                            )
+                        }
+                    } catch (e: java.io.IOException) {
+                        lastError = e
+                        if (attempt == 2) throw e
                     }
-                    val data = JSONObject(raw).getJSONObject("data")
-                    val rawDisplay = data.optString("displayCode").trim()
-                    val rawCode = data.optString("code").trim()
-                    val code = rawCode.ifBlank { rawDisplay.replace("-", "") }
-                    if (code.isBlank()) error("Server did not return a pairing code")
-                    val formatted = rawDisplay.ifBlank {
-                        if (code.length == 6) "${code.substring(0, 3)}-${code.substring(3)}" else code
-                    }
-                    PairingStartResult(
-                        code = code,
-                        displayCode = formatted,
-                        pollToken = data.getString("pollToken"),
-                        pollIntervalSeconds = data.optInt("pollIntervalSeconds", 3).coerceAtLeast(2),
-                    )
                 }
+                throw (lastError ?: IllegalStateException("Could not reach server"))
             }
         }
 

@@ -16,43 +16,69 @@ data class AppUpdateInfo(
     val versionName: String,
     val apkUrl: String,
     val releaseNotes: String,
+    val forceUpdate: Boolean = false,
 )
+
+sealed class UpdateCheckResult {
+    data class Available(val info: AppUpdateInfo) : UpdateCheckResult()
+    data class UpToDate(val currentVersionName: String) : UpdateCheckResult()
+    data class Failed(val message: String) : UpdateCheckResult()
+}
 
 object DuckPayUpdater {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
-    suspend fun checkForUpdate(apiBaseUrl: String): AppUpdateInfo? = withContext(Dispatchers.IO) {
-        runCatching {
-            val base = apiBaseUrl.trimEnd('/')
+    suspend fun checkForUpdateDetailed(apiBaseUrl: String): UpdateCheckResult = withContext(Dispatchers.IO) {
+        try {
+            val base = apiBaseUrl.trimEnd('/').ifBlank {
+                BuildConfig.API_BASE_URL.trimEnd('/')
+            }
             val req = Request.Builder()
                 .url("$base/payments/app-version")
                 .header("User-Agent", "DuckVG/${BuildConfig.VERSION_NAME} (Android)")
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@runCatching null
+                if (!resp.isSuccessful) {
+                    return@withContext UpdateCheckResult.Failed("Server returned HTTP ${resp.code}")
+                }
                 val obj = JSONObject(resp.body?.string().orEmpty())
                 val code = obj.optInt("versionCode", 0)
                 val name = obj.optString("versionName").ifBlank { code.toString() }
                 val apkUrl = obj.optString("apkUrl").trim()
                 val notes = obj.optString("releaseNotes").ifBlank { "Improved reliability and bug fixes." }
+                val forceUpdate = obj.optBoolean("forceUpdate", false)
+
                 if (code > BuildConfig.VERSION_CODE && apkUrl.startsWith("https://")) {
-                    AppUpdateInfo(
-                        versionCode = code,
-                        versionName = name,
-                        apkUrl = apkUrl,
-                        releaseNotes = notes,
+                    UpdateCheckResult.Available(
+                        AppUpdateInfo(
+                            versionCode = code,
+                            versionName = name,
+                            apkUrl = apkUrl,
+                            releaseNotes = notes,
+                            forceUpdate = forceUpdate,
+                        )
                     )
                 } else {
-                    null
+                    UpdateCheckResult.UpToDate(BuildConfig.VERSION_NAME)
                 }
             }
-        }.getOrNull()
+        } catch (e: Exception) {
+            UpdateCheckResult.Failed(e.message ?: "Could not check for updates")
+        }
+    }
+
+    suspend fun checkForUpdate(apiBaseUrl: String): AppUpdateInfo? {
+        return when (val res = checkForUpdateDetailed(apiBaseUrl)) {
+            is UpdateCheckResult.Available -> res.info
+            else -> null
+        }
     }
 
     fun openUpdateUrl(context: Context, apkUrl: String): Boolean = runCatching {
