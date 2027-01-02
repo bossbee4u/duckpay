@@ -30,6 +30,7 @@ import {
 } from './admin.dto'
 import { AdminService } from './admin.service'
 import { SystemSettingsService } from './system-settings.service'
+import { MailService } from '../mail/mail.service'
 
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -41,6 +42,7 @@ export class AdminController {
     private readonly licensingService: LicensingService,
     private readonly paymentsService: PaymentsService,
     private readonly settingsService: SystemSettingsService,
+    private readonly mailService: MailService,
   ) {}
 
   @Get('telemetry')
@@ -230,5 +232,20 @@ export class AdminController {
   @Delete('parser-rules/:provider')
   deleteParserRule(@Param('provider') provider: string) {
     return this.paymentsService.deleteRule(provider)
+  }
+
+  // --- Mail Diagnostics ---
+
+  @Get('mail/recent')
+  getRecentEmails(@Query('limit') limit?: string) {
+    return this.mailService.getRecentEmails(
+      limit ? Number.parseInt(limit, 10) : 20,
+    )
+  }
+
+  @Post('mail/test')
+  sendTestEmail(@Req() req: any, @Body() body: { to?: string }) {
+    const target = body?.to?.trim() || req.user?.email
+    return this.mailService.sendTestEmail(target)
   }
 }

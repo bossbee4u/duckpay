@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose'
 import { AuthModule } from '../auth/auth.module'
 import { BillingModule } from '../billing/billing.module'
 import { LicensingModule } from '../licensing/licensing.module'
+import { MailModule } from '../mail/mail.module'
 import { PaymentsModule } from '../payments/payments.module'
 import { UsersModule } from '../users/users.module'
 import { AdminController } from './admin.controller'
@@ -23,6 +24,7 @@ import { SystemSettingsService } from './system-settings.service'
     UsersModule,
     BillingModule,
     LicensingModule,
+    MailModule,
     PaymentsModule,
   ],
   controllers: [AdminController],

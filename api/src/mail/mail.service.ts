@@ -1,7 +1,8 @@
 import { ISendMailOptions, MailerService } from '@nest-modules/mailer'
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model, Types } from 'mongoose'
+import { getMailConfigSummary } from './mail.config'
 import { layoutContext, renderTemplate } from './render-template'
 import { SentEmail, SentEmailDocument } from './schemas/sent-email.schema'
 import { User, UserDocument } from '../users/schemas/user.schema'
@@ -77,7 +78,7 @@ const parseProviderMessageId = (response: unknown): string | undefined =>
     : undefined
 
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name)
 
   constructor(
@@ -91,20 +92,97 @@ export class MailService {
     private readonly suppressionModel: Model<EmailSuppressionDocument>,
   ) {}
 
+  onModuleInit() {
+    const summary = getMailConfigSummary()
+    if (!summary.host) {
+      this.logger.warn(
+        'SMTP not configured (MAIL_HOST is empty) — verification and account emails will fail until MAIL_HOST/MAIL_USER/MAIL_PASS are set.',
+      )
+      return
+    }
+    const transporter = (this.mailerService as any)?.transporter
+    if (typeof transporter?.verify === 'function') {
+      transporter
+        .verify()
+        .then(() => {
+          this.logger.log(
+            `SMTP ready (${summary.host}:${summary.port}, secure=${summary.secure}, from=${summary.from ?? 'default'})`,
+          )
+        })
+        .catch((err: any) => {
+          this.logger.error(
+            `SMTP verify FAILED (${summary.host}:${summary.port}, secure=${summary.secure}): ${err?.code ? `[${err.code}] ` : ''}${err?.message ?? err}`,
+          )
+        })
+    }
+  }
+
+  async getRecentEmails(limit = 20) {
+    const safeLimit = Math.min(100, Math.max(1, limit))
+    const items = await this.sentEmailModel
+      .find()
+      .sort({ sentAt: -1, createdAt: -1 })
+      .limit(safeLimit)
+      .select('category type to subject status error sentAt createdAt')
+      .lean()
+    return {
+      config: getMailConfigSummary(),
+      items,
+    }
+  }
+
+  async sendTestEmail(to: string) {
+    const recipient = to.trim()
+    const { from, replyTo } = this.senderAddresses('notifications')
+    const options: ISendMailOptions = {
+      to: recipient,
+      subject: 'DuckPay SMTP Test Email',
+      text: 'Your DuckPay SMTP configuration is working!',
+      html: '<p>Your <strong>DuckPay</strong> SMTP configuration is working!</p>',
+      ...(from ? { from } : {}),
+      ...(replyTo ? { replyTo } : {}),
+    }
+    try {
+      const info = await this.mailerService.sendMail(options)
+      return {
+        ok: true,
+        config: getMailConfigSummary(),
+        messageId: info?.messageId ?? null,
+        response: info?.response ?? null,
+      }
+    } catch (e: any) {
+      return {
+        ok: false,
+        config: getMailConfigSummary(),
+        code: e?.code ?? null,
+        responseCode: e?.responseCode ?? null,
+        error: e?.message ?? String(e),
+      }
+    }
+  }
+
   private senderAddresses(sender: string): { from?: string; replyTo?: string } {
+    const envFrom = process.env.MAIL_FROM?.trim() || undefined
+    const envUser = process.env.MAIL_USER?.trim() || undefined
+    const envReplyTo = process.env.MAIL_REPLY_TO?.trim() || undefined
+
     if (sender === 'notifications') {
       const defaults = this.emailTemplates.sender('notifications')
       return {
         from:
-          process.env.MAIL_FROM_NOTIFICATIONS ||
-          process.env.MAIL_FROM ||
+          process.env.MAIL_FROM_NOTIFICATIONS?.trim() ||
+          envFrom ||
+          envUser ||
           defaults?.from,
-        replyTo: process.env.MAIL_REPLY_TO_NOTIFICATIONS || defaults?.replyTo,
+        replyTo:
+          process.env.MAIL_REPLY_TO_NOTIFICATIONS?.trim() ||
+          envReplyTo ||
+          defaults?.replyTo,
       }
     }
     return {
-      from: process.env.MAIL_FROM || undefined,
-      replyTo: process.env.MAIL_REPLY_TO || undefined,
+      from: envFrom || envUser || undefined,
+      replyTo: envReplyTo,
     }
   }
 
@@ -159,10 +237,9 @@ export class MailService {
     }
 
     const { subject, html, text } = resolved.document
-    const headers: Record<string, string> = {
-      'X-SES-MESSAGE-TAGS': `template=${key}`,
-    }
+    const headers: Record<string, string> = {}
     if (process.env.SES_CONFIGURATION_SET_NOTICES) {
+      headers['X-SES-MESSAGE-TAGS'] = `template=${key}`
       headers['X-SES-CONFIGURATION-SET'] = process.env.SES_CONFIGURATION_SET_NOTICES
     }
     if (template.listUnsubscribeHeader) {
@@ -171,7 +248,13 @@ export class MailService {
     }
 
     const { from, replyTo } = this.senderAddresses(template.sender)
-    const options: ISendMailOptions = { to: address, subject, html, text, headers }
+    const options: ISendMailOptions = {
+      to: address,
+      subject,
+      html,
+      text,
+      ...(Object.keys(headers).length ? { headers } : {}),
+    }
     if (from) options.from = from
     if (replyTo) options.replyTo = replyTo
 
