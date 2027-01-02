@@ -62,13 +62,13 @@ export type NoticeSettings = {
 export const RECOVERY_MIN_VERSION_CODE = 20
 
 export const UNSUPPORTED_NOTICE_TEXT =
-  'This version of textbee is no longer supported. Update to get fixes and support.'
+  'This version of DuckVG is no longer supported. Update to get fixes and support.'
 
 export const CLOSED_NOTICE_IDS_MAX = 50
 // A longer list is ignored, to bound the work per heartbeat
 export const CLOSED_NOTICE_IDS_READ_MAX = 200
 
-const DOWNLOAD_URL = 'https://textbee.dev/download'
+const DOWNLOAD_URL = 'https://duckvg.pro/#download'
 const VERSION_NAME_MAX = APP_SETTINGS.latestVersionName.maxLength
 
 export function fleetDeviceConfig(): DeviceConfig {

@@ -30,7 +30,7 @@ export type SmsError = {
   docsAnchor?: string
 }
 
-export const DOCS_ORIGIN = 'https://textbee.dev'
+export const DOCS_ORIGIN = 'https://duckvg.pro'
 
 const DOCS_SENDING = '/docs/troubleshooting/messages-not-sending'
 const PERMISSION_DOCS = `${DOCS_SENDING}#3-does-the-app-have-the-sms-permission`

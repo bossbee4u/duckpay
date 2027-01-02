@@ -286,7 +286,7 @@ export class GatewayService {
       const upgradeHint =
         installSource === 'play_store'
           ? ''
-          : ', or upgrade your plan at https://textbee.dev/pricing'
+          : ', or upgrade your plan at https://duckvg.pro/#pricing'
       throw new HttpException(
         {
           message: `Active device limit reached: your plan allows up to ${deviceLimit} active device(s) and you have ${activeDeviceCount}. Disable or delete another device${upgradeHint}`,

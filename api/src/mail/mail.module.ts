@@ -2,7 +2,7 @@ import { HandlebarsAdapter, MailerModule } from '@nest-modules/mailer'
 import { Module } from '@nestjs/common'
 import { MongooseModule } from '@nestjs/mongoose'
 import { join } from 'path'
-import { mailTransportConfig } from './mail.config'
+import { getMailTransportConfig } from './mail.config'
 import { MailService } from './mail.service'
 import { SentEmail, SentEmailSchema } from './schemas/sent-email.schema'
 import {
@@ -26,28 +26,32 @@ import { SesEventsService } from './ses-events.service'
       { name: EmailSuppression.name, schema: EmailSuppressionSchema },
       { name: User.name, schema: UserSchema },
     ]),
-    MailerModule.forRoot({
-      transport: mailTransportConfig,
-      defaults: {
-        from: `${process.env.MAIL_FROM}`,
-      },
-      template: {
-        dir: join(__dirname, 'templates'),
-        adapter: new HandlebarsAdapter(),
-        options: {
-          strict: true,
-        },
-      },
-      // Top level, not under `template`: the adapter reads partials from
-      // MailerOptions.options, and every template is a block inside the shared
-      // email-layout partial.
-      options: {
-        partials: {
-          dir: join(__dirname, 'templates', 'partials'),
-          options: { strict: true },
-        },
-      },
-    } as any),
+    MailerModule.forRootAsync({
+      imports: [],
+      useFactory: () =>
+        ({
+          transport: getMailTransportConfig(),
+          defaults: {
+            from: process.env.MAIL_FROM || 'DuckVG <support@duckvg.pro>',
+          },
+          template: {
+            dir: join(__dirname, 'templates'),
+            adapter: new HandlebarsAdapter(),
+            options: {
+              strict: true,
+            },
+          },
+          // Top level, not under `template`: the adapter reads partials from
+          // MailerOptions.options, and every template is a block inside the shared
+          // email-layout partial.
+          options: {
+            partials: {
+              dir: join(__dirname, 'templates', 'partials'),
+              options: { strict: true },
+            },
+          },
+        }) as any,
+    }),
   ],
   controllers: [EmailController],
   providers: [MailService, EmailTemplatesService, SesEventsService],

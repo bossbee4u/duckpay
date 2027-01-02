@@ -95,11 +95,17 @@ export class MailService {
     if (sender === 'notifications') {
       const defaults = this.emailTemplates.sender('notifications')
       return {
-        from: process.env.MAIL_FROM_NOTIFICATIONS || defaults?.from,
+        from:
+          process.env.MAIL_FROM_NOTIFICATIONS ||
+          process.env.MAIL_FROM ||
+          defaults?.from,
         replyTo: process.env.MAIL_REPLY_TO_NOTIFICATIONS || defaults?.replyTo,
       }
     }
-    return { replyTo: process.env.MAIL_REPLY_TO || undefined }
+    return {
+      from: process.env.MAIL_FROM || undefined,
+      replyTo: process.env.MAIL_REPLY_TO || undefined,
+    }
   }
 
   /** Sends one bundled template after the eligibility and suppression checks. */

@@ -575,7 +575,13 @@ export class AuthService {
   }
 
   async sendEmailVerificationEmail(user: UserDocument) {
-    await this.sendVerificationLink(user, user.email)
+    const result = await this.sendVerificationLink(user, user.email)
+    if (result === 'failed') {
+      throw new HttpException(
+        { error: 'Failed to send verification email. Please try again shortly.' },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      )
+    }
     return { message: 'Email verification email sent' }
   }
 

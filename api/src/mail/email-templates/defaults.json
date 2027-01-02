@@ -4,7 +4,7 @@
   "generatedAt": "2026-10-30",
   "senders": {
     "notifications": {
-      "from": "DuckVG <notifications@duckvg.pro>",
+      "from": "DuckVG <support@duckvg.pro>",
       "replyTo": "support@duckvg.pro"
     },
     "support": {
@@ -32,9 +32,9 @@
         "linkTtl": "20 minutes",
         "verificationUrl": "https://duckvg.pro/verify-email?userId=…&verificationCode=…"
       },
-      "subject": "Confirm your email for textbee",
+      "subject": "Confirm your email for DuckVG",
       "preheader": "Confirm your email address.",
-      "body": "# Confirm your email address\n\nHi,\n\nConfirm this address to finish setting up your DuckVG account.\n\n**[Confirm email]({{verificationUrl}})**\n\nThe link works for {{linkTtl}}.\n\nIf you did not create a textbee account, you can ignore this email."
+      "body": "# Confirm your email address\n\nHi,\n\nConfirm this address to finish setting up your DuckVG account.\n\n**[Confirm email]({{verificationUrl}})**\n\nThe link works for {{linkTtl}}.\n\nIf you did not create a DuckVG account, you can ignore this email."
     },
     {
       "key": "V2",
@@ -49,9 +49,9 @@
         "linkTtl": "24 hours",
         "verificationUrl": "https://duckvg.pro/verify-email?userId=…&verificationCode=…"
       },
-      "subject": "Confirm your email for textbee",
+      "subject": "Confirm your email for DuckVG",
       "preheader": "Here is a new confirmation link.",
-      "body": "# Confirm your email address\n\nHi,\n\nYour textbee email address is not confirmed yet. Here is a new link.\n\n**[Confirm email]({{verificationUrl}})**\n\nThe link works for {{linkTtl}}.\n\nIf you did not create a textbee account, you can ignore this email."
+      "body": "# Confirm your email address\n\nHi,\n\nYour DuckVG email address is not confirmed yet. Here is a new link.\n\n**[Confirm email]({{verificationUrl}})**\n\nThe link works for {{linkTtl}}.\n\nIf you did not create a DuckVG account, you can ignore this email."
     },
     {
       "key": "T2",
@@ -68,9 +68,9 @@
         "resetUrl": "https://duckvg.pro/reset-password?email=…&otp=…",
         "otp": "482913"
       },
-      "subject": "Reset your textbee password",
+      "subject": "Reset your DuckVG password",
       "preheader": "Use the link or the code.",
-      "body": "# Reset your password\n\nHi {{firstName}},\n\nWe received a request to reset your textbee password.\n\n**[Reset password]({{resetUrl}})**\n\nOr enter this code: **{{otp}}**\n\nThe link and the code work for {{linkTtl}}.\n\nIf you did not ask for this, you can ignore this email."
+      "body": "# Reset your password\n\nHi {{firstName}},\n\nWe received a request to reset your DuckVG password.\n\n**[Reset password]({{resetUrl}})**\n\nOr enter this code: **{{otp}}**\n\nThe link and the code work for {{linkTtl}}.\n\nIf you did not ask for this, you can ignore this email."
     },
     {
       "key": "T3",
@@ -84,7 +84,7 @@
       "variables": {
         "firstName": "Sam"
       },
-      "subject": "Your textbee password was changed",
+      "subject": "Your DuckVG password was changed",
       "preheader": "Your password was changed.",
       "body": "# Your password was changed\n\nHi {{firstName}},\n\nThe password on your DuckVG account was changed.\n\nIf you did not make this change, reply to this email."
     },
