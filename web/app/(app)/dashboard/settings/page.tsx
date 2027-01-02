@@ -272,7 +272,7 @@ export default function BrandSettingsPage() {
                     type='button'
                     variant='outline'
                     size='sm'
-                    className='h-9 shrink-0 px-3'
+                    className='h-9 shrink-0 px-3 max-sm:h-11 max-sm:rounded-xl'
                     disabled={uploadingLogo}
                     onClick={() => fileInputRef.current?.click()}
                   >
@@ -284,7 +284,7 @@ export default function BrandSettingsPage() {
                       type='button'
                       variant='ghost'
                       size='icon'
-                      className='h-9 w-9 shrink-0'
+                      className='h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 max-sm:rounded-xl'
                       aria-label='Remove logo'
                       onClick={() =>
                         setDraftBranding({ ...draftBranding, logoUrl: '' })

@@ -5,8 +5,10 @@ import {
   AlertCircle,
   Check,
   Clock,
+  Copy,
   Download,
   ExternalLink,
+  Loader2,
   Mail,
   MessageCircle,
   Phone,
@@ -23,6 +25,7 @@ import type {
   WalletTemplateItem,
 } from '@/lib/api/duckpay'
 import { downloadReceiptPng } from '@/lib/receipt-png'
+import { cn } from '@/lib/utils'
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || `${Brand.apiUrl}/api/v1`
@@ -99,6 +102,7 @@ export default function PublicCheckoutPage({
   const [verifying, setVerifying] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [copiedTx, setCopiedTx] = useState(false)
   const cancelPollRef = useRef(false)
 
   const loadSession = useCallback(async () => {
@@ -130,7 +134,7 @@ export default function PublicCheckoutPage({
     if (session?.status === 'PAID' && session.redirectUrl) {
       const t = setTimeout(() => {
         window.location.href = session.redirectUrl!
-      }, 1500)
+      }, 1800)
       return () => clearTimeout(t)
     }
   }, [session?.status, session?.redirectUrl])
@@ -139,6 +143,17 @@ export default function PublicCheckoutPage({
     cancelPollRef.current = true
     setVerifying(false)
     setStatusMessage(null)
+  }
+
+  const handleCopyTx = async (value: string) => {
+    if (!value) return
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedTx(true)
+      setTimeout(() => setCopiedTx(false), 1500)
+    } catch {
+      // Ignore clipboard failures
+    }
   }
 
   const handleVerify = async (payload: CheckoutViewVerifyPayload) => {
@@ -219,19 +234,22 @@ export default function PublicCheckoutPage({
 
   if (loading) {
     return (
-      <div className='mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm'>
-        Loading checkout…
+      <div className='mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-2.5 px-6 text-center text-sm text-muted-foreground md:min-h-0 md:rounded-2xl md:border md:border-border md:bg-card md:p-10 md:shadow-sm'>
+        <Loader2 className='h-5 w-5 animate-spin text-primary' />
+        <span>Loading checkout…</span>
       </div>
     )
   }
 
   if (notFound || !session) {
     return (
-      <div className='mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm'>
-        <AlertCircle className='mx-auto h-9 w-9 text-destructive' />
-        <h1 className='mt-3 text-lg font-semibold'>Checkout not found</h1>
+      <div className='mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center md:min-h-0 md:rounded-2xl md:border md:border-border md:bg-card md:p-10 md:shadow-sm'>
+        <div className='flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive'>
+          <AlertCircle className='h-6 w-6' />
+        </div>
+        <h1 className='mt-4 text-lg font-semibold'>Checkout not found</h1>
         <p className='mt-1 text-xs text-muted-foreground'>
-          This payment link is invalid or no longer exists.
+          This payment link is invalid, expired, or no longer exists.
         </p>
       </div>
     )
@@ -239,9 +257,11 @@ export default function PublicCheckoutPage({
 
   if (session.status === 'EXPIRED' || session.status === 'CANCELLED') {
     return (
-      <div className='mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm'>
-        <Clock className='mx-auto h-9 w-9 text-muted-foreground' />
-        <h1 className='mt-3 text-lg font-semibold'>Payment link expired</h1>
+      <div className='mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center md:min-h-0 md:rounded-2xl md:border md:border-border md:bg-card md:p-10 md:shadow-sm'>
+        <div className='flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground'>
+          <Clock className='h-6 w-6' />
+        </div>
+        <h1 className='mt-4 text-lg font-semibold'>Payment link expired</h1>
         <p className='mt-1 text-xs text-muted-foreground'>
           This link for {formatAmount(session.amount, session.currency)} has
           expired. Please ask {session.branding.storeName || 'the store'} for a
@@ -260,29 +280,36 @@ export default function PublicCheckoutPage({
       Boolean(session.branding.email.trim()) ||
       Boolean(whatsappHref) ||
       Boolean(session.branding.phone.trim())
+    const txIdDisplay = receipt?.transactionId || 'Verified'
 
     return (
-      <div className='mx-auto max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-sm'>
-        <div className='border-b border-border bg-shell/40 px-6 py-7 text-center'>
-          <div className='mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground'>
-            <Check className='h-6 w-6' />
+      <div className='mx-auto w-full bg-card md:max-w-lg md:overflow-hidden md:rounded-2xl md:border md:border-border md:shadow-sm'>
+        {/* Success Hero */}
+        <div className='border-b border-border bg-emerald-500/[0.04] px-5 py-8 text-center md:px-8'>
+          <div className='mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'>
+            <Check className='h-6 w-6 stroke-[2.25]' />
           </div>
-          <h1 className='mt-3 text-lg font-semibold text-foreground'>
+          <p className='mt-3 text-xs font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400'>
             Payment Confirmed
-          </h1>
-          <p className='mt-1 text-2xl font-bold tracking-tight tabular-nums text-foreground'>
+          </p>
+          <p className='mt-1.5 text-3xl font-bold tracking-tight tabular-nums text-foreground'>
             {formatAmount(session.amount, session.currency)}
           </p>
-          <p className='mt-0.5 text-xs text-muted-foreground'>{storeName}</p>
+          <p className='mt-1 text-xs text-muted-foreground'>{storeName}</p>
         </div>
 
-        <div className='space-y-5 p-6'>
+        {/* Body */}
+        <div className='space-y-5 px-4 py-6 md:px-8 md:py-6'>
           {session.redirectUrl ? (
-            <div className='space-y-3 text-center'>
-              <p className='text-xs text-muted-foreground'>
+            <div className='space-y-4 text-center'>
+              <p className='inline-flex items-center gap-2 text-xs text-muted-foreground'>
+                <Loader2 className='h-3.5 w-3.5 animate-spin text-primary' />
                 Redirecting you back to {storeName}…
               </p>
-              <Button asChild className='w-full'>
+              <Button
+                asChild
+                className='h-11 w-full rounded-xl md:h-10 md:rounded-lg'
+              >
                 <a href={session.redirectUrl}>
                   Continue to {storeName}
                   <ExternalLink className='ml-2 h-3.5 w-3.5' />
@@ -291,22 +318,52 @@ export default function PublicCheckoutPage({
             </div>
           ) : (
             <>
-              <div className='divide-y divide-border rounded-xl border border-border bg-shell/30 text-xs'>
+              {/* Receipt Details */}
+              <div className='divide-y divide-border rounded-xl border border-border bg-shell/25 text-xs'>
                 <ReceiptRow
                   label='Wallet'
                   value={receipt?.walletLabel || 'Wallet'}
                 />
-                <ReceiptRow
-                  label='Transaction ID'
-                  value={receipt?.transactionId || 'Verified'}
-                  mono
-                />
+                <div className='flex items-center justify-between gap-3 px-4 py-3'>
+                  <span className='shrink-0 text-muted-foreground'>
+                    Transaction ID
+                  </span>
+                  <div className='flex min-w-0 items-center gap-2'>
+                    <span className='truncate font-mono font-medium text-foreground'>
+                      {txIdDisplay}
+                    </span>
+                    {receipt?.transactionId ? (
+                      <button
+                        type='button'
+                        onClick={() => handleCopyTx(receipt.transactionId)}
+                        aria-label={
+                          copiedTx ? 'Transaction ID copied' : 'Copy Transaction ID'
+                        }
+                        className={cn(
+                          'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors',
+                          copiedTx
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                            : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+                        )}
+                      >
+                        {copiedTx ? (
+                          <Check className='h-3.5 w-3.5' />
+                        ) : (
+                          <Copy className='h-3.5 w-3.5' />
+                        )}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
                 {session.orderId ? (
                   <ReceiptRow
                     label='Order Reference'
                     value={session.orderId}
                     mono
                   />
+                ) : null}
+                {session.description ? (
+                  <ReceiptRow label='Item' value={session.description} />
                 ) : null}
                 {receipt?.paidAt ? (
                   <ReceiptRow
@@ -318,14 +375,14 @@ export default function PublicCheckoutPage({
 
               <Button
                 type='button'
-                className='w-full'
+                className='h-11 w-full rounded-xl md:h-10 md:rounded-lg'
                 onClick={() =>
                   downloadReceiptPng({
                     storeName,
                     amount: session.amount,
                     currency: session.currency,
                     walletLabel: receipt?.walletLabel || 'Wallet',
-                    transactionId: receipt?.transactionId || 'Verified',
+                    transactionId: txIdDisplay,
                     orderId: session.orderId,
                     description: session.description,
                     paidAt: receipt?.paidAt,
@@ -334,7 +391,7 @@ export default function PublicCheckoutPage({
                 }
               >
                 <Download className='mr-2 h-4 w-4' />
-                Download Receipt
+                Download Receipt (PNG)
               </Button>
             </>
           )}
@@ -350,7 +407,7 @@ export default function PublicCheckoutPage({
                     href={whatsappHref}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='inline-flex items-center gap-1.5 rounded-full border border-border bg-shell/50 px-3 py-1 text-xs text-foreground hover:bg-shell'
+                    className='inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted'
                   >
                     <MessageCircle className='h-3.5 w-3.5 text-primary' />
                     WhatsApp
@@ -359,7 +416,7 @@ export default function PublicCheckoutPage({
                 {session.branding.phone.trim() ? (
                   <a
                     href={`tel:${session.branding.phone.trim()}`}
-                    className='inline-flex items-center gap-1.5 rounded-full border border-border bg-shell/50 px-3 py-1 text-xs text-foreground hover:bg-shell'
+                    className='inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted'
                   >
                     <Phone className='h-3.5 w-3.5 text-primary' />
                     {session.branding.phone.trim()}
@@ -368,7 +425,7 @@ export default function PublicCheckoutPage({
                 {session.branding.email.trim() ? (
                   <a
                     href={`mailto:${session.branding.email.trim()}`}
-                    className='inline-flex items-center gap-1.5 rounded-full border border-border bg-shell/50 px-3 py-1 text-xs text-foreground hover:bg-shell'
+                    className='inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted'
                   >
                     <Mail className='h-3.5 w-3.5 text-primary' />
                     {session.branding.email.trim()}
@@ -380,7 +437,7 @@ export default function PublicCheckoutPage({
         </div>
 
         {session.footer.show ? (
-          <div className='border-t border-border bg-shell/40 px-5 py-3 text-center text-[11px] text-muted-foreground'>
+          <div className='border-t border-border bg-shell/35 px-5 py-3 text-center text-[11px] text-muted-foreground'>
             {session.footer.url ? (
               <a
                 href={session.footer.url}
@@ -429,9 +486,14 @@ function ReceiptRow({
   mono?: boolean
 }) {
   return (
-    <div className='flex items-center justify-between gap-3 px-3.5 py-2.5'>
-      <span className='text-muted-foreground'>{label}</span>
-      <span className={mono ? 'font-mono font-medium text-foreground' : 'font-medium text-foreground'}>
+    <div className='flex items-center justify-between gap-3 px-4 py-3'>
+      <span className='shrink-0 text-muted-foreground'>{label}</span>
+      <span
+        className={cn(
+          'truncate text-right font-medium text-foreground',
+          mono && 'font-mono',
+        )}
+      >
         {value}
       </span>
     </div>

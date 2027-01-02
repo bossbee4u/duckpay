@@ -2,7 +2,7 @@ import { PropsWithChildren } from 'react'
 
 export default function PayLayout({ children }: PropsWithChildren) {
   return (
-    <div className='min-h-screen bg-shell/40 px-4 py-8 text-foreground sm:py-12'>
+    <div className='min-h-screen bg-card text-foreground md:bg-shell/40 md:px-6 md:py-12'>
       <main>{children}</main>
     </div>
   )

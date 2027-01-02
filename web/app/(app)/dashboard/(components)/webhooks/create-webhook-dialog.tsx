@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -182,7 +183,7 @@ export function CreateWebhookDialog({
                         type='button'
                         variant='outline'
                         size='icon'
-                        className='h-9 w-9 shrink-0'
+                        className='h-9 w-9 shrink-0 max-sm:h-11 max-sm:w-11 max-sm:rounded-xl'
                         title='Generate new secret'
                         aria-label='Generate new secret'
                         onClick={() => field.onChange(uuidv4())}
@@ -236,7 +237,7 @@ export function CreateWebhookDialog({
               )}
             />
 
-            <div className='flex items-center justify-end gap-2 border-t border-border pt-4'>
+            <DialogFooter className='border-t border-border pt-4'>
               <Button
                 type='button'
                 variant='outline'
@@ -254,7 +255,7 @@ export function CreateWebhookDialog({
                   ? 'Creating…'
                   : 'Create Webhook'}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </Form>
       </DialogContent>
