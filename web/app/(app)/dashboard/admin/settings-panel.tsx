@@ -173,7 +173,7 @@ export default function AdminSettingsPanel({ enabled }: { enabled: boolean }) {
               <Input
                 id='checkout-footer-url'
                 maxLength={300}
-                placeholder='https://duckpay-ten.vercel.app'
+                placeholder='https://duckvg.pro'
                 className='h-9 font-mono text-xs'
                 value={draft.url}
                 onChange={(e) => setDraft({ ...draft, url: e.target.value })}

@@ -1,9 +1,9 @@
 export const Brand = {
   name: 'DuckPay',
-  domain: 'duckpay.com',
-  appUrl: 'https://duckpay.com',
-  apiUrl: 'https://api.duckpay.com',
-  androidPackage: 'com.duckpay.app',
+  domain: 'duckvg.pro',
+  appUrl: 'https://duckvg.pro',
+  apiUrl: 'https://api.duckvg.pro',
+  androidPackage: 'com.duckvg.pro',
   licensePrefix: 'DP-LIVE-',
   apiKeyPrefix: 'sk_live_',
   webhookHeaders: {
@@ -11,5 +11,5 @@ export const Brand = {
     timestamp: 'X-DuckPay-Timestamp',
     signature: 'X-DuckPay-Signature',
   },
-  supportEmail: 'support@duckpay.com',
+  supportEmail: 'support@duckvg.pro',
 } as const

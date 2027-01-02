@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import java.security.MessageDigest
 import java.util.Locale

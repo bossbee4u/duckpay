@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import android.Manifest
 import android.content.ComponentName
@@ -75,11 +75,11 @@ import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.duckpay.app.BuildConfig
-import com.duckpay.app.ui.theme.Orange700
-import com.duckpay.app.ui.theme.OrangeLight
-import com.duckpay.app.ui.theme.StatusColors
-import com.duckpay.app.ui.theme.TextbeeTheme
+import com.duckvg.pro.BuildConfig
+import com.duckvg.pro.ui.theme.Orange700
+import com.duckvg.pro.ui.theme.OrangeLight
+import com.duckvg.pro.ui.theme.StatusColors
+import com.duckvg.pro.ui.theme.TextbeeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

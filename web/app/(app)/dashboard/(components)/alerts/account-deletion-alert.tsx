@@ -48,7 +48,7 @@ export default function AccountDeletionAlert() {
             ? `in ${daysRemaining} day${daysRemaining !== 1 ? 's' : ''}.`
             : 'very soon.'}{' '}
           If you would like to cancel this request, please email{' '}
-          <span className='font-medium'>support@duckpay.com</span>.
+          <span className='font-medium'>support@duckvg.pro</span>.
         </div>
       </AlertDescription>
     </Alert>

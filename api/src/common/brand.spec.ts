@@ -11,7 +11,7 @@ import {
 describe('brand constants and bootstrap admins', () => {
   it('exposes canonical DuckPay identifiers', () => {
     expect(BRAND_NAME).toBe('DuckPay')
-    expect(BRAND_ANDROID_PACKAGE).toBe('com.duckpay.app')
+    expect(BRAND_ANDROID_PACKAGE).toBe('com.duckvg.pro')
     expect(BRAND_LICENSE_PREFIX).toBe('DP-LIVE-')
     expect(BRAND_API_KEY_PREFIX).toBe('sk_live_')
     expect(BRAND_WEBHOOK_HEADERS.signature).toBe('X-DuckPay-Signature')

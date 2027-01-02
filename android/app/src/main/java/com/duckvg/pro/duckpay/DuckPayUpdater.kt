@@ -1,9 +1,9 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.duckpay.app.BuildConfig
+import com.duckvg.pro.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient

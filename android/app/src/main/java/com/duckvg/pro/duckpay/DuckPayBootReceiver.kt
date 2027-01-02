@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import android.content.BroadcastReceiver
 import android.content.Context

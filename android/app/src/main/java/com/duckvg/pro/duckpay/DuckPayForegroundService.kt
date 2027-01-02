@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import android.app.Notification
 import android.app.NotificationChannel

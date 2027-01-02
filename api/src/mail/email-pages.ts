@@ -1,6 +1,6 @@
 import { escapeHtml } from './email-render'
 
-const SUPPORT = 'support@textbee.dev'
+const SUPPORT = 'support@duckvg.pro'
 
 const page = (title: string, body: string) =>
   '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +

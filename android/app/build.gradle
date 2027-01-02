@@ -59,7 +59,7 @@ android {
     productFlavors {
         dev {
             dimension "environment"
-            applicationId "com.duckpay.app.dev"
+            applicationId "com.duckvg.pro.dev"
             versionNameSuffix "-dev"
             buildConfigField "String", "API_BASE_URL", '"https://duckpay-t6ue.onrender.com/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"development"'
@@ -68,7 +68,7 @@ android {
 
         prod {
             dimension "environment"
-            applicationId "com.duckpay.app"
+            applicationId "com.duckvg.pro"
             buildConfigField "String", "API_BASE_URL", '"https://duckpay-t6ue.onrender.com/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"production"'
             resValue "string", "app_name", "DuckPay"
@@ -94,7 +94,7 @@ android {
         buildConfig = true
         resValues = true
     }
-    namespace = 'com.duckpay.app'
+    namespace = 'com.duckvg.pro'
 }
 
 dependencies {

@@ -64,7 +64,7 @@ function frontendBaseUrl(): string {
   return (
     process.env.FRONTEND_URL?.trim() ||
     process.env.APP_PUBLIC_URL?.trim() ||
-    'https://duckpay-ten.vercel.app'
+    'https://duckvg.pro'
   ).replace(/\/+$/, '')
 }
 

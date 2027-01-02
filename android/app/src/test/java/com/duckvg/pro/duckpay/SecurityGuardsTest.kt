@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

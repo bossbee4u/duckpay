@@ -15,7 +15,7 @@ export function cleanDeviceId(value: unknown): string | undefined {
 // The textbee apps that may open the link page and ask to be sent back
 const RETURN_APPS = new Set(['com.vernu.sms', 'com.vernu.sms.dev'])
 
-const DEFAULT_SITE_URL = 'https://app.textbee.dev'
+const DEFAULT_SITE_URL = 'https://duckvg.pro'
 
 // The dashboard of this site: the configured site address, or the public one
 export function dashboardUrl(siteUrl = process.env.NEXT_PUBLIC_SITE_URL): string {

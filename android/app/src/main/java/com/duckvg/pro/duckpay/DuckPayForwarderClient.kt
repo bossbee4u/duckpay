@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

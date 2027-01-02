@@ -1,4 +1,4 @@
-package com.duckpay.app;
+package com.duckvg.pro;
 
 import android.content.Context;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
     public void useAppContext() {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals("com.duckpay.appgateway", appContext.getPackageName());
+        assertEquals("com.duckvg.pro", appContext.getPackageName());
     }
 }

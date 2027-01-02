@@ -64,7 +64,7 @@ function defaultAppUpdate(): StoredAppUpdate {
 function defaultCheckoutFooter(): StoredCheckoutFooter {
   return {
     text: 'Powered by DuckPay · © DuckPay',
-    url: process.env.FRONTEND_URL?.trim() || 'https://duckpay-ten.vercel.app',
+    url: process.env.FRONTEND_URL?.trim() || 'https://duckvg.pro',
   }
 }
 

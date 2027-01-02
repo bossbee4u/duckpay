@@ -1,4 +1,4 @@
-package com.duckpay.app.ui.theme
+package com.duckvg.pro.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -41,9 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.duckpay.app.ui.theme.Orange700
-import com.duckpay.app.ui.theme.OrangeLight
-import com.duckpay.app.ui.theme.TextbeeTheme
+import com.duckvg.pro.ui.theme.Orange700
+import com.duckvg.pro.ui.theme.OrangeLight
+import com.duckvg.pro.ui.theme.TextbeeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

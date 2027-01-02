@@ -279,7 +279,7 @@ function CheckoutContent() {
                     {activeMethod?.label ?? paymentMethod} · {accountTitle}
                   </p>
                   <p className='mt-0.5 font-mono text-base font-semibold'>
-                    {activeMethod?.number || 'Contact support@duckpay.com for payment details'}
+                    {activeMethod?.number || 'Contact support@duckvg.pro for payment details'}
                   </p>
                 </div>
                 {activeMethod?.number && (

@@ -1,4 +1,4 @@
-package com.duckpay.app.duckpay
+package com.duckvg.pro.duckpay
 
 /**
  * Anti-hijacking guard and preset Pakistani wallet definitions.

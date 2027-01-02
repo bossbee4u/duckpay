@@ -1,9 +1,9 @@
 export const BRAND_NAME = 'DuckPay'
-export const BRAND_DOMAIN = 'duckpay.com'
+export const BRAND_DOMAIN = 'duckvg.pro'
 export const BRAND_APP_URL = `https://${BRAND_DOMAIN}`
 export const BRAND_API_URL = `https://api.${BRAND_DOMAIN}`
-export const BRAND_ANDROID_PACKAGE = 'com.duckpay.app'
-export const BRAND_ANDROID_DEV_PACKAGE = 'com.duckpay.app.dev'
+export const BRAND_ANDROID_PACKAGE = 'com.duckvg.pro'
+export const BRAND_ANDROID_DEV_PACKAGE = 'com.duckvg.pro.dev'
 
 export const BRAND_LICENSE_PREFIX = 'DP-LIVE-'
 export const BRAND_API_KEY_PREFIX = 'sk_live_'
