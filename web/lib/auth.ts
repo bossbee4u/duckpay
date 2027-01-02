@@ -87,7 +87,21 @@ export const authOptions: NextAuthOptions = {
             ...user,
             accessToken,
           }
-        } catch {
+        } catch (e) {
+          const response = (e as any)?.response
+          const apiMsg =
+            response?.data?.error ||
+            (Array.isArray(response?.data?.message)
+              ? response.data.message[0]
+              : response?.data?.message)
+          if (
+            response?.status &&
+            response.status !== 401 &&
+            typeof apiMsg === 'string' &&
+            apiMsg.trim()
+          ) {
+            throw new Error(apiMsg)
+          }
           return null
         }
       },
@@ -132,7 +146,21 @@ export const authOptions: NextAuthOptions = {
             ...user,
             accessToken,
           }
-        } catch {
+        } catch (e) {
+          const response = (e as any)?.response
+          const apiMsg =
+            response?.data?.error ||
+            (Array.isArray(response?.data?.message)
+              ? response.data.message[0]
+              : response?.data?.message)
+          console.error('[auth][register] failed:', {
+            status: response?.status,
+            data: response?.data,
+            message: (e as Error)?.message,
+          })
+          if (typeof apiMsg === 'string' && apiMsg.trim()) {
+            throw new Error(apiMsg)
+          }
           return null
         }
       },

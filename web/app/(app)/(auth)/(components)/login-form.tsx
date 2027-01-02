@@ -55,6 +55,7 @@ export default function LoginForm() {
     containerRef: turnstileRef,
     token: turnstileToken,
     error: turnstileError,
+    reset: resetTurnstile,
   } = useTurnstile({
     siteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     onToken: (token) =>
@@ -100,12 +101,17 @@ export default function LoginForm() {
       })
 
       if (result?.error) {
+        const message =
+          result.error !== 'CredentialsSignin'
+            ? result.error
+            : lastMethod === 'google' && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+              ? 'Invalid email or password. You last logged in with Google on this browser.'
+              : 'Invalid email or password'
+        form.setValue('turnstileToken', '')
+        resetTurnstile?.()
         form.setError('root', {
           type: 'manual',
-          message:
-            lastMethod === 'google' && process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
-              ? 'Invalid email or password. You last logged in with Google on this browser.'
-              : 'Invalid email or password',
+          message,
         })
         return
       }
@@ -121,6 +127,8 @@ export default function LoginForm() {
       router.refresh()
     } catch (error) {
       console.error('login error:', error)
+      form.setValue('turnstileToken', '')
+      resetTurnstile?.()
       form.setError('root', {
         type: 'manual',
         message: 'An unexpected error occurred. Please try again.',

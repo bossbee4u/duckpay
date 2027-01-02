@@ -76,6 +76,7 @@ type UseTurnstileResult = {
   token: string
   error: string | null
   isReady: boolean
+  reset: () => void
 }
 
 export const useTurnstile = ({
@@ -159,11 +160,20 @@ export const useTurnstile = ({
     }
   }, [isReady, siteKey, containerEl])
 
+  const reset = () => {
+    setToken('')
+    setError(null)
+    if (widgetIdRef.current && window.turnstile) {
+      window.turnstile.reset(widgetIdRef.current)
+    }
+  }
+
   return {
     containerRef,
     token,
     error,
     isReady,
+    reset,
   }
 }
 

@@ -75,6 +75,7 @@ export default function RegisterForm() {
     containerRef: turnstileRef,
     token: turnstileToken,
     error: turnstileError,
+    reset: resetTurnstile,
   } = useTurnstile({
     siteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     onToken: (token) =>
@@ -126,10 +127,15 @@ export default function RegisterForm() {
       })
 
       if (result?.error) {
-        console.log(result.error)
+        const message =
+          result.error !== 'CredentialsSignin'
+            ? result.error
+            : 'Failed to create account'
+        form.setValue('turnstileToken', '')
+        resetTurnstile?.()
         form.setError('root', {
           type: 'manual',
-          message: 'Failed to create account',
+          message,
         })
       } else {
         saveLastLoginMethod('password')
@@ -142,6 +148,8 @@ export default function RegisterForm() {
       }
     } catch (error) {
       console.error('register error:', error)
+      form.setValue('turnstileToken', '')
+      resetTurnstile?.()
       form.setError('root', {
         type: 'manual',
         message: 'An unexpected error occurred. Please try again.',
