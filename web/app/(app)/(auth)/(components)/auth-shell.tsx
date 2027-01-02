@@ -55,7 +55,7 @@ export default function AuthShell({
             className='h-7 w-7 rounded-full bg-white'
           />
           <span className='font-semibold tracking-tight'>
-            Duck<span className='text-primary'>Pay</span>
+            Duck<span className='text-primary'>VG</span>
           </span>
         </Link>
         <p className='hidden text-sm text-muted-foreground sm:block'>

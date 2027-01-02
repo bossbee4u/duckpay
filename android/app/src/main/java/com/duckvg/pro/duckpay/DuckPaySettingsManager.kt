@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Encrypted configuration store for DuckPay collector device.
+ * Encrypted configuration store for DuckVG collector device.
  * Stores device key (dp_dev_*) and optional direct webhook token using
  * Android KeyStore AES-256-GCM encryption.
  */

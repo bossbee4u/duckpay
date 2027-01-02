@@ -66,7 +66,7 @@ object DuckPayPairingClient {
 
                 val req = Request.Builder()
                     .url("$base/auth/device-links")
-                    .header("User-Agent", "DuckPay/${BuildConfig.VERSION_NAME} (Android)")
+                    .header("User-Agent", "DuckVG/${BuildConfig.VERSION_NAME} (Android)")
                     .post(payload.toRequestBody(jsonType))
                     .build()
 
@@ -106,7 +106,7 @@ object DuckPayPairingClient {
             val body = JSONObject().put("pollToken", pollToken).toString()
             val req = Request.Builder()
                 .url("$base/auth/device-links/poll")
-                .header("User-Agent", "DuckPay/${BuildConfig.VERSION_NAME} (Android)")
+                .header("User-Agent", "DuckVG/${BuildConfig.VERSION_NAME} (Android)")
                 .post(body.toRequestBody(jsonType))
                 .build()
 
@@ -168,7 +168,7 @@ object DuckPayPairingClient {
             val req = Request.Builder()
                 .url("$apiBaseUrl/gateway/devices")
                 .header("x-api-key", apiKey)
-                .header("User-Agent", "DuckPay/${BuildConfig.VERSION_NAME} (Android)")
+                .header("User-Agent", "DuckVG/${BuildConfig.VERSION_NAME} (Android)")
                 .post(body.toRequestBody(jsonType))
                 .build()
 

@@ -32,7 +32,7 @@ interface CheckoutFooterConfig {
 }
 
 const DEFAULT_FOOTER: CheckoutFooterConfig = {
-  text: 'Powered by DuckPay · © DuckPay',
+  text: 'Powered by DuckVG · © DuckVG',
   url: '',
 }
 
@@ -156,7 +156,7 @@ export default function AdminSettingsPanel({ enabled }: { enabled: boolean }) {
               <Input
                 id='checkout-footer-text'
                 maxLength={160}
-                placeholder='Powered by DuckPay · © DuckPay'
+                placeholder='Powered by DuckVG · © DuckVG'
                 className='h-9 text-sm'
                 value={draft.text}
                 onChange={(e) => setDraft({ ...draft, text: e.target.value })}

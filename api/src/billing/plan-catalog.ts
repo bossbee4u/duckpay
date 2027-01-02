@@ -19,7 +19,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
   {
     tier: LicenseTier.FREE,
     name: 'Free',
-    tagline: 'For testing and trying DuckPay.',
+    tagline: 'For testing and trying DuckVG.',
     popular: false,
     monthlyPricePkr: 0,
     yearlyPricePkr: 0,
@@ -51,7 +51,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     features: [
       '1 linked Android device',
       '160 transactions / month',
-      'No DuckPay branding on checkout',
+      'No DuckVG branding on checkout',
       '15 req/min verify API & webhooks',
       'Basic support',
     ],
@@ -71,7 +71,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     features: [
       '3 linked Android devices',
       '400 transactions / month',
-      'No DuckPay branding on checkout',
+      'No DuckVG branding on checkout',
       '50 req/min verify API & webhooks',
       'Priority support',
     ],
@@ -91,7 +91,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     features: [
       '5 linked Android devices',
       '1,000 transactions / month',
-      'No DuckPay branding on checkout',
+      'No DuckVG branding on checkout',
       '100 req/min verify API & webhooks',
       'Priority support',
     ],
@@ -100,7 +100,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
 
 export function getPaymentInstructions() {
   return {
-    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckPay',
+    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckVG',
     methods: [
       {
         id: 'easypaisa',

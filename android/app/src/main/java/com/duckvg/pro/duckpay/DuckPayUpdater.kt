@@ -31,7 +31,7 @@ object DuckPayUpdater {
             val base = apiBaseUrl.trimEnd('/')
             val req = Request.Builder()
                 .url("$base/payments/app-version")
-                .header("User-Agent", "DuckPay/${BuildConfig.VERSION_NAME} (Android)")
+                .header("User-Agent", "DuckVG/${BuildConfig.VERSION_NAME} (Android)")
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->

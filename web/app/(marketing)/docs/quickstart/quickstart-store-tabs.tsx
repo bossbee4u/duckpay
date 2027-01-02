@@ -74,7 +74,7 @@ const PERSONAS: ReadonlyArray<{
   },
 ]
 
-const TELEGRAM_BOT_SNIPPET = `// Send a DuckPay Fast Pay button in your Telegram bot
+const TELEGRAM_BOT_SNIPPET = `// Send a DuckVG Fast Pay button in your Telegram bot
 const res = await fetch('${API_BASE}/checkout/sessions', {
   method: 'POST',
   headers: {
@@ -437,7 +437,7 @@ export function QuickstartStoreTabs() {
                   Automatic confirmation &amp; PNG receipt
                 </p>
                 <p className='text-xs text-muted-foreground'>
-                  The buyer enters their Transaction ID, DuckPay verifies it
+                  The buyer enters their Transaction ID, DuckVG verifies it
                   against your phone, and generates a downloadable receipt.
                 </p>
               </div>

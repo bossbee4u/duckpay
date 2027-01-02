@@ -1,4 +1,4 @@
-export const BRAND_NAME = 'DuckPay'
+export const BRAND_NAME = 'DuckVG'
 export const BRAND_DOMAIN = 'duckvg.pro'
 export const BRAND_APP_URL = `https://${BRAND_DOMAIN}`
 export const BRAND_API_URL = `https://api.${BRAND_DOMAIN}`
@@ -8,7 +8,7 @@ export const BRAND_ANDROID_DEV_PACKAGE = 'com.duckvg.pro.dev'
 export const BRAND_LICENSE_PREFIX = 'DP-LIVE-'
 export const BRAND_API_KEY_PREFIX = 'sk_live_'
 export const BRAND_DEVICE_KEY_PREFIX = 'dp_dev_'
-export const BRAND_USER_AGENT_PREFIX = 'DuckPay'
+export const BRAND_USER_AGENT_PREFIX = 'DuckVG'
 
 export const BRAND_WEBHOOK_HEADERS = {
   event: 'X-DuckPay-Event',

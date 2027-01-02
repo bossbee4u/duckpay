@@ -120,7 +120,7 @@ function CheckoutContent() {
 
   const plans = catalogQuery.data?.plans ?? []
   const methods = catalogQuery.data?.payment.methods ?? []
-  const accountTitle = catalogQuery.data?.payment.accountTitle ?? 'DuckPay'
+  const accountTitle = catalogQuery.data?.payment.accountTitle ?? 'DuckVG'
   const selectedPlan = useMemo(
     () => plans.find((p) => p.tier === selectedTier),
     [plans, selectedTier]

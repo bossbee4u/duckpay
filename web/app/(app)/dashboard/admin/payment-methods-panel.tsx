@@ -83,7 +83,7 @@ export default function AdminPaymentMethodsPanel({
     setEditing({
       id: `method_${Date.now()}`,
       label: '',
-      accountTitle: 'DuckPay',
+      accountTitle: 'DuckVG',
       number: '',
       note: '',
       enabled: true,
@@ -130,7 +130,7 @@ export default function AdminPaymentMethodsPanel({
           <div>
             <CardTitle className='text-base'>Payment Methods</CardTitle>
             <CardDescription>
-              Accounts shown on the DuckPay billing checkout page.
+              Accounts shown on the DuckVG billing checkout page.
             </CardDescription>
           </div>
           <Button
@@ -239,7 +239,7 @@ export default function AdminPaymentMethodsPanel({
                 <div className='space-y-1.5'>
                   <Label className='text-xs'>Account Title</Label>
                   <Input
-                    placeholder='e.g. DuckPay'
+                    placeholder='e.g. DuckVG'
                     className='h-9 text-sm'
                     value={editing.accountTitle}
                     onChange={(e) =>

@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Restarts the 24/7 DuckPay collector foreground service after device reboot,
+ * Restarts the 24/7 DuckVG collector foreground service after device reboot,
  * app update, or quickboot if forwarding is enabled.
  */
 class DuckPayBootReceiver : BroadcastReceiver() {

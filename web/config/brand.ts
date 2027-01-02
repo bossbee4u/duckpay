@@ -1,5 +1,5 @@
 export const Brand = {
-  name: 'DuckPay',
+  name: 'DuckVG',
   domain: 'duckvg.pro',
   appUrl: 'https://duckvg.pro',
   apiUrl: 'https://api.duckvg.pro',

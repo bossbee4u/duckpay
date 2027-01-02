@@ -15,7 +15,7 @@ export class CreateWebhookDto {
     type: String,
     required: true,
     description:
-      'URL DuckPay POSTs events to. Must be http or https and publicly reachable. Private and loopback hosts are rejected.',
+      'URL DuckVG POSTs events to. Must be http or https and publicly reachable. Private and loopback hosts are rejected.',
     example: 'https://yourstore.com/api/webhooks/duckpay',
   })
   deliveryUrl: string
@@ -24,7 +24,7 @@ export class CreateWebhookDto {
     type: String,
     required: true,
     description:
-      'Shared secret, at least 20 characters. DuckPay signs every delivery with it so your endpoint can verify the request came from DuckPay. `X-DuckPay-Signature` carries `t=<timestamp>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<timestamp>.<raw body>`. Verify v1, then reject the request if the signed t is more than 300 seconds from your current time. `X-DuckPay-Timestamp` repeats t in unix seconds.',
+      'Shared secret, at least 20 characters. DuckVG signs every delivery with it so your endpoint can verify the request came from DuckVG. `X-DuckPay-Signature` carries `t=<timestamp>,v1=<signature>`, where the signature is the hex HMAC-SHA256 of `<timestamp>.<raw body>`. Verify v1, then reject the request if the signed t is more than 300 seconds from your current time. `X-DuckPay-Timestamp` repeats t in unix seconds.',
   })
   signingSecret?: string
 
@@ -61,7 +61,7 @@ export class UpdateWebhookDto {
     type: Boolean,
     required: false,
     description:
-      'Whether deliveries are attempted. Set it to true to re-enable a subscription DuckPay paused after repeated failures.',
+      'Whether deliveries are attempted. Set it to true to re-enable a subscription DuckVG paused after repeated failures.',
   })
   isActive: boolean
 
@@ -108,7 +108,7 @@ export class WebhookNoteDTO {
   @ApiProperty({
     type: String,
     description:
-      'What DuckPay recorded, for example why the subscription was paused.',
+      'What DuckVG recorded, for example why the subscription was paused.',
   })
   text: string
 }
@@ -130,7 +130,7 @@ export class WebhookSubscriptionDTO {
   @ApiProperty({
     type: Boolean,
     description:
-      'Whether deliveries are attempted. DuckPay pauses subscriptions that keep failing.',
+      'Whether deliveries are attempted. DuckVG pauses subscriptions that keep failing.',
   })
   isActive: boolean
 
@@ -194,7 +194,7 @@ export class WebhookSubscriptionDTO {
   @ApiProperty({
     type: [WebhookNoteDTO],
     required: false,
-    description: 'Notes DuckPay added, such as an auto-pause reason.',
+    description: 'Notes DuckVG added, such as an auto-pause reason.',
   })
   notes?: WebhookNoteDTO[]
 
@@ -254,7 +254,7 @@ export class WebhookNotificationDTO {
 
   @ApiProperty({
     type: Object,
-    description: 'Exact JSON body DuckPay POSTed to your endpoint.',
+    description: 'Exact JSON body DuckVG POSTed to your endpoint.',
   })
   payload: object
 
@@ -262,7 +262,7 @@ export class WebhookNotificationDTO {
     type: String,
     enum: ['pending', 'retrying', 'delivered', 'failed'],
     description:
-      'Delivery state. Retrying means DuckPay will try again, failed means it gave up after 10 attempts.',
+      'Delivery state. Retrying means DuckVG will try again, failed means it gave up after 10 attempts.',
   })
   computedStatus: string
 
@@ -303,7 +303,7 @@ export class WebhookNotificationDTO {
   @ApiProperty({
     type: Date,
     required: false,
-    description: 'When DuckPay stopped retrying.',
+    description: 'When DuckVG stopped retrying.',
   })
   deliveryAttemptAbortedAt?: Date
 

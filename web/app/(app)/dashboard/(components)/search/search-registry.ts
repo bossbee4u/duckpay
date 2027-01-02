@@ -141,7 +141,7 @@ export const searchEntries: SearchEntry[] = [
     label: 'Support',
     group: 'Account',
     icon: LifeBuoy,
-    description: 'Get help from the DuckPay team',
+    description: 'Get help from the DuckVG team',
     keywords: ['support', 'contact', 'help', 'ticket'],
   },
   {

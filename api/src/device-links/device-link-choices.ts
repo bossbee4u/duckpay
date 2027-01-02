@@ -11,7 +11,7 @@ const DEFAULT_INTERVAL_MINUTES = 30
 const DEFAULT_NAME_BASE_MAX = 56
 
 export const TEXTS = {
-  M1: 'This phone is connected to another textbee account. Log in to that account. To use this phone with a new account, open the textbee app, go to Settings and tap Disconnect Device first.',
+  M1: 'This phone is connected to another DuckVG account. Log in to that account. To use this phone with a new account, open the DuckVG app, go to Settings and tap Disconnect Device first.',
   // The page shows the last activity on the option's own line
   W1: 'Choose this only if it is the same phone.',
   W2SignIn:

@@ -51,7 +51,7 @@ export function toDate(value?: string | Date | null): Date | null {
 }
 
 /**
- * Lean DuckPay BillingService (Polar.sh removed).
+ * Lean DuckVG BillingService (Polar.sh removed).
  * Legacy callers (gateway, webhook, device-links, notifications) read
  * plan limits through this service while licensing/ manages DP-LIVE-* keys.
  */

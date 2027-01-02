@@ -221,7 +221,7 @@ private suspend fun sendHeartbeatPing(
         val req = Request.Builder()
             .url(url)
             .header("x-api-key", deviceKey)
-            .header("User-Agent", "DuckPay/${BuildConfig.VERSION_NAME} (Android)")
+            .header("User-Agent", "DuckVG/${BuildConfig.VERSION_NAME} (Android)")
             .post(body)
             .build()
         client.newCall(req).execute().use { resp ->
@@ -250,7 +250,7 @@ private fun DuckPayLoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "DuckPay",
+                text = "DuckVG",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -409,7 +409,7 @@ private fun DuckPayHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "DuckPay",
+                    text = "DuckVG",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -717,7 +717,7 @@ private fun DuckPayLinkDeviceCard(
             Text("Link Device", fontWeight = FontWeight.SemiBold)
             Text(
                 if (settings.accountEmail.isNotBlank()) "Linked: ${settings.accountEmail}"
-                else "Get a 6-character code or scan the QR code from DuckPay web dashboard.",
+                else "Get a 6-character code or scan the QR code from DuckVG web dashboard.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -828,7 +828,7 @@ private fun DuckPayLinkDeviceCard(
     }
 }
 
-@Preview(showBackground = true, name = "DuckPay Home — Light")
+@Preview(showBackground = true, name = "DuckVG Home — Light")
 @Composable
 private fun DuckPayPreviewLight() {
     TextbeeTheme(darkTheme = false) {
@@ -840,7 +840,7 @@ private fun DuckPayPreviewLight() {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "DuckPay",
+                    text = "DuckVG",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -869,7 +869,7 @@ private fun DuckPayPreviewLight() {
     }
 }
 
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckPay Home — Dark")
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckVG Home — Dark")
 @Composable
 private fun DuckPayPreviewDark() {
     TextbeeTheme(darkTheme = true) {

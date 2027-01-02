@@ -4,18 +4,18 @@
   "generatedAt": "2026-10-30",
   "senders": {
     "notifications": {
-      "from": "DuckPay <notifications@duckvg.pro>",
+      "from": "DuckVG <notifications@duckvg.pro>",
       "replyTo": "support@duckvg.pro"
     },
     "support": {
-      "from": "DuckPay Support <support@duckvg.pro>",
+      "from": "DuckVG Support <support@duckvg.pro>",
       "replyTo": "support@duckvg.pro"
     }
   },
   "footers": [
     {
       "key": "footer_notice",
-      "body": "This is a notice about your DuckPay account.\n\n© {{year}} duckvg.pro"
+      "body": "This is a notice about your DuckVG account.\n\n© {{year}} duckvg.pro"
     }
   ],
   "templates": [
@@ -34,7 +34,7 @@
       },
       "subject": "Confirm your email for textbee",
       "preheader": "Confirm your email address.",
-      "body": "# Confirm your email address\n\nHi,\n\nConfirm this address to finish setting up your DuckPay account.\n\n**[Confirm email]({{verificationUrl}})**\n\nThe link works for {{linkTtl}}.\n\nIf you did not create a textbee account, you can ignore this email."
+      "body": "# Confirm your email address\n\nHi,\n\nConfirm this address to finish setting up your DuckVG account.\n\n**[Confirm email]({{verificationUrl}})**\n\nThe link works for {{linkTtl}}.\n\nIf you did not create a textbee account, you can ignore this email."
     },
     {
       "key": "V2",
@@ -86,7 +86,7 @@
       },
       "subject": "Your textbee password was changed",
       "preheader": "Your password was changed.",
-      "body": "# Your password was changed\n\nHi {{firstName}},\n\nThe password on your DuckPay account was changed.\n\nIf you did not make this change, reply to this email."
+      "body": "# Your password was changed\n\nHi {{firstName}},\n\nThe password on your DuckVG account was changed.\n\nIf you did not make this change, reply to this email."
     },
     {
       "key": "T4",
@@ -109,9 +109,9 @@
         "apiKeysUrl": "https://duckvg.pro/dashboard",
         "changePasswordUrl": "https://duckvg.pro/dashboard/account/change-password"
       },
-      "subject": "A device was connected to your DuckPay account",
+      "subject": "A device was connected to your DuckVG account",
       "preheader": "A device was connected to your account.",
-      "body": "# A device was connected\n\nHi {{firstName}},\n\nA device was connected to your DuckPay account.\n\nDevice: {{deviceModel}}{{#customName}} ({{customName}}){{/customName}}\n\nWhen: {{connectedAt}}\n\n{{#requestedFrom}}Where: {{requestedFrom}}\n\n{{/requestedFrom}}Action: {{action}}\n\nIf this was you, you can ignore this email. If this was not you, open API Keys in your dashboard and choose \"Disconnect device\" for this device. Then change your password: {{changePasswordUrl}}."
+      "body": "# A device was connected\n\nHi {{firstName}},\n\nA device was connected to your DuckVG account.\n\nDevice: {{deviceModel}}{{#customName}} ({{customName}}){{/customName}}\n\nWhen: {{connectedAt}}\n\n{{#requestedFrom}}Where: {{requestedFrom}}\n\n{{/requestedFrom}}Action: {{action}}\n\nIf this was you, you can ignore this email. If this was not you, open API Keys in your dashboard and choose \"Disconnect device\" for this device. Then change your password: {{changePasswordUrl}}."
     },
     {
       "key": "U1",

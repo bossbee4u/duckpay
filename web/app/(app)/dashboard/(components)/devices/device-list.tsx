@@ -146,7 +146,7 @@ function DisconnectedStatus({ device, signInOn }: { device: Device; signInOn: bo
   const date = shortDate(device.disconnectedAt)
   return (
     <HintPopover
-      hint={`Disconnected in the dashboard${date ? ` on ${date}` : ''}. This device cannot forward payments until you reconnect it.${signInOn ? '' : ' Reconnect it from the DuckPay app.'}`}
+      hint={`Disconnected in the dashboard${date ? ` on ${date}` : ''}. This device cannot forward payments until you reconnect it.${signInOn ? '' : ' Reconnect it from the DuckVG app.'}`}
       contentLabel='Status details'
       className={cn('text-warning', STATUS_CHIP, 'max-md:bg-warning/10')}
     >
@@ -232,7 +232,7 @@ function RevokedKeyNotice({
       <p className='flex min-w-0 items-start gap-1.5 text-xs text-destructive'>
         <KeyRound aria-hidden className='mt-px h-3.5 w-3.5 shrink-0' />
         <span>
-          Disconnected. Open DuckPay on this phone and reconnect using a pairing code or QR code.
+          Disconnected. Open DuckVG on this phone and reconnect using a pairing code or QR code.
         </span>
       </p>
       <button
@@ -536,7 +536,7 @@ export default function DeviceList() {
                           </span>
                           {connectedBySignIn(device) && !device.apiKeyRevoked && (
                             <HintPopover
-                              hint='Linked with DuckPay pairing code. This device has its own scoped credential.'
+                              hint='Linked with DuckVG pairing code. This device has its own scoped credential.'
                               contentLabel='How this device is connected'
                               triggerLabel='How this device is connected'
                               className='text-muted-foreground'

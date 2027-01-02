@@ -255,7 +255,7 @@ private fun InstalledAppRow(
     }
 }
 
-@Preview(showBackground = true, name = "DuckPay Apps — Light")
+@Preview(showBackground = true, name = "DuckVG Apps — Light")
 @Composable
 private fun DuckPayAppsPreviewLight() {
     TextbeeTheme(darkTheme = false) {
@@ -277,7 +277,7 @@ private fun DuckPayAppsPreviewLight() {
     }
 }
 
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckPay Apps — Dark")
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckVG Apps — Dark")
 @Composable
 private fun DuckPayAppsPreviewDark() {
     TextbeeTheme(darkTheme = true) {

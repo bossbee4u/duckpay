@@ -106,7 +106,7 @@ export default function BrandSettingsPage() {
     ) {
       toast({
         title: 'Redirect URL required',
-        description: 'Enter an https:// URL or switch to DuckPay Receipt Page.',
+        description: 'Enter an https:// URL or switch to DuckVG Receipt Page.',
         variant: 'destructive',
       })
       return
@@ -172,7 +172,7 @@ export default function BrandSettingsPage() {
                 />
               ) : (
                 <div className='flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-[10px] font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
-                  {initialsFor(branding.storeName || 'DuckPay')}
+                  {initialsFor(branding.storeName || 'DuckVG')}
                 </div>
               )}
               <span className='font-medium text-foreground'>
@@ -200,7 +200,7 @@ export default function BrandSettingsPage() {
             value={
               confirmation.mode === 'REDIRECT'
                 ? confirmation.customUrl || 'Custom Redirect'
-                : 'DuckPay Receipt Page'
+                : 'DuckVG Receipt Page'
             }
             mono={confirmation.mode === 'REDIRECT'}
           />
@@ -376,7 +376,7 @@ export default function BrandSettingsPage() {
                   )}
                 >
                   <p className='text-xs font-semibold text-foreground'>
-                    DuckPay Receipt Page
+                    DuckVG Receipt Page
                   </p>
                   <p className='mt-0.5 text-[11px] text-muted-foreground'>
                     Built-in PNG receipt confirmation.

@@ -375,7 +375,7 @@ export class CheckoutService {
       })
     }
 
-    // Confirmation mode: Payment Links always use DuckPay's built-in receipt page.
+    // Confirmation mode: Payment Links always use DuckVG's built-in receipt page.
     let confirmationMode: 'DUCKPAY' | 'REDIRECT' = 'DUCKPAY'
     let successUrl: string | null = null
     let cancelUrl: string | null = null

@@ -145,7 +145,7 @@ function QrTab({ active }: { active: boolean }) {
       </div>
 
       <p className='text-center text-xs text-muted-foreground'>
-        Scan with the DuckPay Android app.
+        Scan with the DuckVG Android app.
       </p>
 
       <div className='flex items-center justify-between gap-2 border-t border-border pt-4'>
@@ -209,7 +209,7 @@ function CodeTab({ target }: { target: ReconnectTarget | null }) {
     >
       <div className='space-y-2.5'>
         <p className='text-xs text-muted-foreground'>
-          Enter the 6-character code from the DuckPay app.
+          Enter the 6-character code from the DuckVG app.
         </p>
         <CodeInput
           id={inputId}

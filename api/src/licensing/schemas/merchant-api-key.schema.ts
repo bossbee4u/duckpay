@@ -6,7 +6,7 @@ import { MerchantKeyScope } from '../licensing.constants'
 export type MerchantApiKeyDocument = MerchantApiKey & Document
 
 /**
- * Stores only SHA-256 hashes of scoped DuckPay keys:
+ * Stores only SHA-256 hashes of scoped DuckVG keys:
  * - STORE_READ (dp_live_sec_*): read-only transaction verification
  * - DEVICE_INGEST (dp_dev_*): Android notification ingest & heartbeat
  * Raw secrets are returned once on creation/rotation and never persisted.

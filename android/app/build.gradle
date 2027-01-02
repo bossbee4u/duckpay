@@ -63,7 +63,7 @@ android {
             versionNameSuffix "-dev"
             buildConfigField "String", "API_BASE_URL", '"https://api.duckvg.pro/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"development"'
-            resValue "string", "app_name", "DuckPay"
+            resValue "string", "app_name", "DuckVG"
         }
 
         prod {
@@ -71,7 +71,7 @@ android {
             applicationId "com.duckvg.pro"
             buildConfigField "String", "API_BASE_URL", '"https://api.duckvg.pro/api/v1/"'
             buildConfigField "String", "ENVIRONMENT", '"production"'
-            resValue "string", "app_name", "DuckPay"
+            resValue "string", "app_name", "DuckVG"
         }
 
         direct {

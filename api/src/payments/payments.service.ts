@@ -848,7 +848,7 @@ export class PaymentsService implements OnModuleInit {
         amount: 100,
         currency: 'PKR',
         transactionId: `TEST${Math.floor(100000 + Math.random() * 900000)}`,
-        senderName: 'DuckPay Test',
+        senderName: 'DuckVG Test',
         status: PaymentTransactionStatus.PARSED,
         postedAt: new Date().toISOString(),
       },

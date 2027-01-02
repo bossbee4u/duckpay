@@ -136,7 +136,7 @@ export default function PublicCheckoutPage({
         confirmation: { mode: 'DUCKPAY' },
         footer: {
           show: true,
-          text: 'Powered by DuckPay · © DuckPay',
+          text: 'Powered by DuckVG · © DuckVG',
           url: 'https://duckvg.pro',
         },
         receipt: {
@@ -562,6 +562,7 @@ export default function PublicCheckoutPage({
       currency={session.currency}
       orderId={session.orderId}
       description={session.description}
+      expiresAt={session.expiresAt}
       expiresLabel={formatRemaining(session.expiresAt)}
       footer={session.footer}
       verifying={verifying}

@@ -14,7 +14,7 @@ export default function LoginPage() {
     <AuthShell
       title='Welcome back'
       description='Log in to manage your devices and payment webhooks.'
-      switchPrompt='New to DuckPay?'
+      switchPrompt='New to DuckVG?'
       switchLabel='Create an account'
       showLastUsed
       switchHref={{

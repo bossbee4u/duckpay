@@ -156,7 +156,7 @@ export function downloadReceiptPng(input: ReceiptPngInput): void {
     .replace(/[^a-zA-Z0-9_-]/g, '')
     .slice(0, 32)
   const link = document.createElement('a')
-  link.download = `duckpay-receipt-${ref || 'confirmed'}.png`
+  link.download = `duckvg-receipt-${ref || 'confirmed'}.png`
   link.href = canvas.toDataURL('image/png')
   link.click()
 }

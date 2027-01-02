@@ -159,7 +159,7 @@ export default function AppHeader({
             className='h-6 w-6 rounded-full bg-white'
           />
           <span className='font-semibold tracking-tight'>
-            Duck<span className='text-primary'>Pay</span>
+            Duck<span className='text-primary'>VG</span>
           </span>
         </Link>
 

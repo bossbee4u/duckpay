@@ -41,7 +41,7 @@ export function SimNumbersDialog({ device, open, onOpenChange }: SimNumbersDialo
             SIM numbers
           </DialogTitle>
           <DialogDescription className='text-xs'>
-            Only a label for you. DuckPay does not check it.
+            Only a label for you. DuckVG does not check it.
           </DialogDescription>
         </DialogHeader>
         {/* Mounts on open, so the fields start from the saved numbers */}

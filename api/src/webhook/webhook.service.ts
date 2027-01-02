@@ -1353,7 +1353,7 @@ export class WebhookService {
       try {
         await this.mailService.sendEmailFromTemplate({
           to: user.email,
-          subject: 'Your webhook was paused – DuckPay',
+          subject: 'Your webhook was paused – DuckVG',
           template: 'webhook-subscription-disabled',
           context: {
             name: firstName(user.name),

@@ -23,7 +23,7 @@ export default function RefundPolicyPage() {
       ]}
       sections={[
         {
-          title: 'DuckPay Subscription Upgrades',
+          title: 'DuckVG Subscription Upgrades',
           body: (
             <p>
               Paid plans (Starter, Pro, and Enterprise) are eligible for a full

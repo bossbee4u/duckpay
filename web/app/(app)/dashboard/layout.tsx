@@ -52,6 +52,11 @@ export default function DashboardLayout({
   const [activeSubmenuHref, setActiveSubmenuHref] = useState<string | null>(
     () => findActiveParent(pathname)?.href ?? null
   )
+  // Remember the most recently opened submenu so it stays rendered during the
+  // 200ms slide-out transition when clicking "Back to menu".
+  const [renderedSubmenuHref, setRenderedSubmenuHref] = useState<string | null>(
+    () => findActiveParent(pathname)?.href ?? null
+  )
   const [mobileSubmenu, setMobileSubmenu] = useState<NavItem | null>(null)
 
   // Phone sign-in settings, asked once when the dashboard loads
@@ -61,11 +66,24 @@ export default function DashboardLayout({
     (item) => !item.adminOnly || currentUser?.role === 'ADMIN'
   )
 
+  const openSubmenu = (href: string) => {
+    setRenderedSubmenuHref(href)
+    setActiveSubmenuHref(href)
+  }
+
   const activeSubmenu = activeSubmenuHref
     ? visibleNavItems.find(
         (item) => item.href === activeSubmenuHref && item.children?.length
       ) ?? null
     : null
+
+  const renderedSubmenu = renderedSubmenuHref
+    ? visibleNavItems.find(
+        (item) => item.href === renderedSubmenuHref && item.children?.length
+      ) ?? null
+    : null
+
+  const isSubmenuOpen = Boolean(activeSubmenu)
 
   useEffect(() => {
     captureCheckoutSource()
@@ -73,7 +91,12 @@ export default function DashboardLayout({
 
   useEffect(() => {
     const parent = findActiveParent(pathname)
-    setActiveSubmenuHref(parent?.href ?? null)
+    if (parent) {
+      setRenderedSubmenuHref(parent.href)
+      setActiveSubmenuHref(parent.href)
+    } else {
+      setActiveSubmenuHref(null)
+    }
     setMobileSubmenu(null)
   }, [pathname])
 
@@ -100,48 +123,67 @@ export default function DashboardLayout({
             </div>
             {/* Distinct labels: several nav landmarks on one page are otherwise
                 indistinguishable in a screen reader's landmark list. */}
-            {activeSubmenu ? (
-              <nav
-                className='flex flex-col gap-1'
-                aria-label={activeSubmenu.label}
-              >
-                <button
-                  type='button'
-                  onClick={() => setActiveSubmenuHref(null)}
-                  className='group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
-                >
-                  <ArrowLeft className='h-[18px] w-[18px] shrink-0 stroke-[1.75]' />
-                  <span>Back to menu</span>
-                </button>
-                <div className='my-1 border-t border-border' />
-                {(activeSubmenu.children ?? []).map((sub) => (
-                  <SidebarSubLink
-                    key={sub.href}
-                    item={sub}
-                    isActive={isNavSubItemActive(sub, pathname)}
-                  />
-                ))}
-              </nav>
-            ) : (
-              <nav className='flex flex-col gap-1' aria-label='Main'>
-                {visibleNavItems.map((item) =>
-                  item.children?.length ? (
-                    <SidebarSubmenuTrigger
-                      key={item.href}
-                      item={item}
-                      isActive={isNavItemActive(item, pathname)}
-                      onOpen={() => setActiveSubmenuHref(item.href)}
-                    />
-                  ) : (
-                    <SidebarLink
-                      key={item.href}
-                      item={item}
-                      isActive={isNavItemActive(item, pathname)}
-                    />
-                  )
+            <div className='overflow-x-clip'>
+              <div
+                className={cn(
+                  'flex w-[200%] items-start transition-transform duration-200 ease-out',
+                  isSubmenuOpen ? '-translate-x-1/2' : 'translate-x-0'
                 )}
-              </nav>
-            )}
+              >
+                <nav
+                  className={cn(
+                    'flex w-1/2 shrink-0 flex-col gap-1 transition-opacity duration-200',
+                    isSubmenuOpen && 'pointer-events-none opacity-0'
+                  )}
+                  aria-label='Main'
+                  aria-hidden={isSubmenuOpen}
+                >
+                  {visibleNavItems.map((item) =>
+                    item.children?.length ? (
+                      <SidebarSubmenuTrigger
+                        key={item.href}
+                        item={item}
+                        isActive={isNavItemActive(item, pathname)}
+                        onOpen={() => openSubmenu(item.href)}
+                      />
+                    ) : (
+                      <SidebarLink
+                        key={item.href}
+                        item={item}
+                        isActive={isNavItemActive(item, pathname)}
+                      />
+                    )
+                  )}
+                </nav>
+
+                <nav
+                  className={cn(
+                    'flex w-1/2 shrink-0 flex-col gap-1 transition-opacity duration-200',
+                    !isSubmenuOpen && 'pointer-events-none opacity-0'
+                  )}
+                  aria-label={renderedSubmenu?.label ?? 'Submenu'}
+                  aria-hidden={!isSubmenuOpen}
+                >
+                  <button
+                    type='button'
+                    tabIndex={isSubmenuOpen ? 0 : -1}
+                    onClick={() => setActiveSubmenuHref(null)}
+                    className='group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                  >
+                    <ArrowLeft className='h-[18px] w-[18px] shrink-0 stroke-[1.75]' />
+                    <span>Back to menu</span>
+                  </button>
+                  <div className='my-1 border-t border-border' />
+                  {(renderedSubmenu?.children ?? []).map((sub) => (
+                    <SidebarSubLink
+                      key={sub.href}
+                      item={sub}
+                      isActive={isNavSubItemActive(sub, pathname)}
+                    />
+                  ))}
+                </nav>
+              </div>
+            </div>
           </div>
           <SidebarPlanCard />
           <div className='space-y-3 border-t border-border px-4 py-3'>

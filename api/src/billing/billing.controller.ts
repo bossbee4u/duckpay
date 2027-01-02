@@ -42,7 +42,7 @@ export class BillingController {
 
   @ApiOperation({
     summary: 'List the available plans',
-    description: 'Public DuckPay plan catalogue.',
+    description: 'Public DuckVG plan catalogue.',
   })
   @ApiResponse({ status: 200, type: [PlanDTO] })
   @Get('plans')
@@ -51,7 +51,7 @@ export class BillingController {
   }
 
   @ApiOperation({
-    summary: 'Get DuckPay checkout catalog and wallet payment instructions',
+    summary: 'Get DuckVG checkout catalog and wallet payment instructions',
   })
   @Get('catalog')
   async getCatalog() {
@@ -60,7 +60,7 @@ export class BillingController {
     return {
       plans: settings.plans,
       payment: {
-        accountTitle: enabledMethods[0]?.accountTitle || 'DuckPay',
+        accountTitle: enabledMethods[0]?.accountTitle || 'DuckVG',
         methods: enabledMethods.map((m) => ({
           id: m.id,
           label: m.label,

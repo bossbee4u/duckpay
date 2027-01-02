@@ -17,7 +17,7 @@ const DEFAULT_PAYMENT_METHODS: StoredPaymentMethod[] = [
   {
     id: 'easypaisa',
     label: 'Easypaisa',
-    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckPay',
+    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckVG',
     number: process.env.CHECKOUT_EASYPAISA_NUMBER?.trim() || '',
     note: '',
     enabled: true,
@@ -25,7 +25,7 @@ const DEFAULT_PAYMENT_METHODS: StoredPaymentMethod[] = [
   {
     id: 'jazzcash',
     label: 'JazzCash',
-    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckPay',
+    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckVG',
     number: process.env.CHECKOUT_JAZZCASH_NUMBER?.trim() || '',
     note: '',
     enabled: true,
@@ -33,7 +33,7 @@ const DEFAULT_PAYMENT_METHODS: StoredPaymentMethod[] = [
   {
     id: 'sadapay',
     label: 'SadaPay',
-    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckPay',
+    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckVG',
     number: process.env.CHECKOUT_SADAPAY_NUMBER?.trim() || '',
     note: '',
     enabled: true,
@@ -41,7 +41,7 @@ const DEFAULT_PAYMENT_METHODS: StoredPaymentMethod[] = [
   {
     id: 'nayapay',
     label: 'NayaPay',
-    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckPay',
+    accountTitle: process.env.CHECKOUT_ACCOUNT_TITLE?.trim() || 'DuckVG',
     number: process.env.CHECKOUT_NAYAPAY_NUMBER?.trim() || '',
     note: '',
     enabled: true,
@@ -63,7 +63,7 @@ function defaultAppUpdate(): StoredAppUpdate {
 
 function defaultCheckoutFooter(): StoredCheckoutFooter {
   return {
-    text: 'Powered by DuckPay · © DuckPay',
+    text: 'Powered by DuckVG · © DuckVG',
     url: process.env.FRONTEND_URL?.trim() || 'https://duckvg.pro',
   }
 }

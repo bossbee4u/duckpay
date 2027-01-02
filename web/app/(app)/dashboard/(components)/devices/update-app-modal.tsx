@@ -90,7 +90,7 @@ export default function UpdateAppModal() {
             <Smartphone className='h-6 w-6' />
           </div>
           <DialogTitle className='text-center text-xl font-semibold'>
-            DuckPay Android update available
+            DuckVG Android update available
           </DialogTitle>
           <DialogDescription className='text-center text-sm'>
             <span className='font-medium text-foreground'>{deviceSummary}</span>{' '}
@@ -103,7 +103,7 @@ export default function UpdateAppModal() {
             <Sparkles className='mt-0.5 h-4 w-4 text-primary' />
             <div className='space-y-1 text-sm text-muted-foreground'>
               <p className='font-medium text-foreground'>In-app update</p>
-              <p>Open DuckPay on your Android device to download and install the update directly.</p>
+              <p>Open DuckVG on your Android device to download and install the update directly.</p>
             </div>
           </div>
         </div>

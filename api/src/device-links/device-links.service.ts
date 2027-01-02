@@ -99,7 +99,7 @@ export const ERRORS = {
   codeMismatch: 'The code does not match the code on the phone.',
   cannotConnect: 'This account cannot connect a device. Contact support.',
   tooManyCodes: 'Too many wrong codes. Try again later.',
-  appOnly: 'Start pairing from the DuckPay app on your phone.',
+  appOnly: 'Start pairing from the DuckVG app on your phone.',
 }
 
 // Browsers send at least one of these on every request a page makes; the
@@ -109,7 +109,7 @@ const BROWSER_HEADERS = ['origin', 'sec-fetch-mode', 'sec-fetch-site']
 export const POLL_TEXTS = {
   denied: 'The request was cancelled.',
   limit: 'Your plan has no room for another active device. Start again and choose a device to replace.',
-  expired: 'The code expired. Tap "Link device" in the DuckPay app to try again.',
+  expired: 'The code expired. Tap "Link device" in the DuckVG app to try again.',
 }
 
 const APPROVED_STATES = ['approved', 'delivering', 'delivered', 'completed']

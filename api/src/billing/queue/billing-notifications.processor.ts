@@ -11,7 +11,7 @@ export class BillingNotificationsProcessor {
     // Polar.sh email promotions removed; in-app notifications are persisted
     // by BillingNotificationsService.notifyOnce before enqueueing.
     this.logger.debug(
-      `Processed DuckPay billing notification job ${job.id} (${job.data?.type ?? 'unknown'})`,
+      `Processed DuckVG billing notification job ${job.id} (${job.data?.type ?? 'unknown'})`,
     )
     return { ok: true }
   }

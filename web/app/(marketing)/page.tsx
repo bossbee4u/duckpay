@@ -85,7 +85,7 @@ const steps = [
     time: '30 sec',
     title: 'Install the Android app',
     description:
-      'Install DuckPay on any Android 8.0+ phone and grant Notification Access for your selected apps.',
+      'Install DuckVG on any Android 8.0+ phone and grant Notification Access for your selected apps.',
     href: Routes.downloadAndroidApp,
     cta: 'Download APK →',
   },
@@ -94,7 +94,7 @@ const steps = [
     time: '30 sec',
     title: 'Link your device',
     description:
-      'Tap Get code or Scan QR in the app and approve it once from your DuckPay dashboard.',
+      'Tap Get code or Scan QR in the app and approve it once from your DuckVG dashboard.',
     href: Routes.register,
     cta: 'Create account →',
   },
@@ -247,7 +247,7 @@ export default function HomePage() {
               <div className='mx-auto mb-3 h-1.5 w-14 rounded-full bg-border' />
               <div className='space-y-2.5 rounded-[1.5rem] bg-shell p-3.5'>
                 <div className='flex items-center justify-between'>
-                  <span className='text-sm font-bold text-primary'>DuckPay</span>
+                  <span className='text-sm font-bold text-primary'>DuckVG</span>
                   <span className='rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
                     Live
                   </span>
@@ -494,7 +494,7 @@ export default function HomePage() {
       <section className='border-b border-border'>
         <div className='mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
           <div className='mx-auto mb-10 max-w-2xl text-center'>
-            <p className='label-mono'>Why DuckPay</p>
+            <p className='label-mono'>Why DuckVG</p>
             <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
               Same payments, different bill
             </h2>
@@ -512,7 +512,7 @@ export default function HomePage() {
                     Feature
                   </th>
                   <th className='px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-primary'>
-                    DuckPay
+                    DuckVG
                   </th>
                   <th className='px-5 py-3.5 text-xs font-medium uppercase tracking-wider text-muted-foreground'>
                     Traditional Gateways

@@ -13,7 +13,7 @@ export default function SecurityPage() {
     <LegalPageShell
       activeHref={Routes.security}
       eyebrow='Trust & Security'
-      title='Security at DuckPay'
+      title='Security at DuckVG'
       summary={`Built from the ground up with zero fund custody, read-only store keys, and strict anti-replay protection.`}
       updatedAt='January 1, 2027'
       highlights={[

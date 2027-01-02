@@ -97,7 +97,7 @@ export default function GetStartedCard() {
           <div>
             <h3 className='text-lg font-semibold'>You're all set!</h3>
             <p className='mt-1 text-sm text-muted-foreground'>
-              Your SMS gateway is up and running.
+              DuckVG is up and running.
             </p>
             <p className='mt-1 text-sm text-muted-foreground'>
               Join our Discord to share what you're building and get help fast.

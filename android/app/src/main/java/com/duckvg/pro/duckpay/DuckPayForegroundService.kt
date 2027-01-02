@@ -14,7 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
 /**
- * Lightweight 24/7 foreground service keeping DuckPay Collector alive on
+ * Lightweight 24/7 foreground service keeping DuckVG Collector alive on
  * aggressive OEM battery managers (itel/Infinix/Tecno, Xiaomi, Oppo, Vivo).
  */
 class DuckPayForegroundService : Service() {
@@ -32,7 +32,7 @@ class DuckPayForegroundService : Service() {
         )
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("DuckPay Active")
+            .setContentTitle("DuckVG Active")
             .setContentText("Forwarding selected app notifications")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(pi)
@@ -61,7 +61,7 @@ class DuckPayForegroundService : Service() {
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "DuckPay Background Service",
+                    "DuckVG Background Service",
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
                     description = "Keeps payment notification forwarding active"

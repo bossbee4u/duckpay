@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Landmark,
@@ -40,6 +42,7 @@ export interface DuckPayCheckoutViewProps {
   currency?: string
   orderId?: string | null
   description?: string | null
+  expiresAt?: string | null
   expiresLabel?: string | null
   footer: {
     show: boolean
@@ -87,6 +90,7 @@ export function DuckPayCheckoutView({
   currency = 'PKR',
   orderId,
   description,
+  expiresAt,
   expiresLabel,
   footer,
   previewMode = false,
@@ -108,6 +112,7 @@ export function DuckPayCheckoutView({
   const [selectedProvider, setSelectedProvider] = useState<string>(
     enabledWallets[0]?.provider ?? '',
   )
+  const [showAllWallets, setShowAllWallets] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
   const [txId, setTxId] = useState('')
   const [senderName, setSenderName] = useState('')
@@ -275,6 +280,19 @@ export function DuckPayCheckoutView({
     </div>
   )
 
+  const hasMoreWallets = enabledWallets.length > 3
+  const visibleWallets = useMemo(() => {
+    if (!hasMoreWallets || showAllWallets) return enabledWallets
+    const firstThree = enabledWallets.slice(0, 3)
+    if (
+      activeWallet &&
+      !firstThree.some((w) => w.provider === activeWallet.provider)
+    ) {
+      return [...firstThree.slice(0, 2), activeWallet]
+    }
+    return firstThree
+  }, [enabledWallets, hasMoreWallets, showAllWallets, activeWallet])
+
   const walletSelector =
     enabledWallets.length > 0 ? (
       <div className='space-y-2'>
@@ -283,11 +301,11 @@ export function DuckPayCheckoutView({
         </p>
         <div
           className={cn(
-            'grid gap-2.5',
+            'grid gap-2',
             enabledWallets.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
           )}
         >
-          {enabledWallets.map((w) => {
+          {visibleWallets.map((w) => {
             const selected = activeWallet?.provider === w.provider
             return (
               <button
@@ -296,7 +314,7 @@ export function DuckPayCheckoutView({
                 aria-pressed={selected}
                 onClick={() => setSelectedProvider(w.provider)}
                 className={cn(
-                  'flex h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-sm font-medium transition-all',
+                  'flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-sm font-medium transition-all',
                   selected
                     ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
                     : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800',
@@ -313,12 +331,30 @@ export function DuckPayCheckoutView({
                   />
                   <span className='truncate'>{w.label}</span>
                 </span>
-                {selected ? (
-                  <Check className='h-4 w-4 shrink-0' />
-                ) : null}
+                {selected ? <Check className='h-4 w-4 shrink-0' /> : null}
               </button>
             )
           })}
+
+          {hasMoreWallets ? (
+            <button
+              type='button'
+              onClick={() => setShowAllWallets((prev) => !prev)}
+              className='flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-3 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-400 dark:hover:text-zinc-100'
+            >
+              {showAllWallets ? (
+                <>
+                  Show less
+                  <ChevronUp className='h-3.5 w-3.5' />
+                </>
+              ) : (
+                <>
+                  +{enabledWallets.length - 3} more
+                  <ChevronDown className='h-3.5 w-3.5' />
+                </>
+              )}
+            </button>
+          ) : null}
         </div>
       </div>
     ) : null
@@ -604,11 +640,11 @@ export function DuckPayCheckoutView({
       </div>
 
       {/* ==================== DESKTOP FULL-BLEED 2-COLUMN VIEW (>=768px) ==================== */}
-      <div className='hidden min-h-screen md:grid md:grid-cols-2'>
-        {/* Left Half: Merchant Brand & Amount Summary */}
-        <aside className='flex flex-col border-r border-zinc-200/80 bg-zinc-50/80 px-10 py-14 lg:px-16 dark:border-zinc-800 dark:bg-zinc-900/40'>
-          <div className='ml-auto flex w-full max-w-md flex-1 flex-col justify-between'>
-            <div className='space-y-8'>
+      <div className='hidden md:grid md:h-dvh md:grid-cols-2 md:overflow-hidden'>
+        {/* Left Half: Merchant Brand, Amount & Live Expiry Counter + Pinned Footer */}
+        <aside className='flex h-full flex-col border-r border-zinc-200/80 bg-zinc-50/80 px-10 py-8 lg:px-16 dark:border-zinc-800 dark:bg-zinc-900/40'>
+          <div className='ml-auto flex h-full w-full max-w-md flex-col justify-between'>
+            <div className='space-y-6'>
               <div className='flex items-center gap-3'>
                 {brandAvatar('md')}
                 <div className='min-w-0'>
@@ -622,21 +658,24 @@ export function DuckPayCheckoutView({
                 </div>
               </div>
 
-              <div className='space-y-1.5 border-y border-zinc-200/80 py-7 dark:border-zinc-800'>
+              <div className='space-y-1 border-y border-zinc-200/80 py-6 dark:border-zinc-800'>
                 <p className='text-xs font-medium text-zinc-500'>Amount due</p>
                 <p className='text-4xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50'>
                   {formattedAmount}
                 </p>
-                {expiresLabel ? (
-                  <p className='inline-flex items-center gap-1.5 pt-1 font-mono text-[11px] text-zinc-500'>
-                    <Clock className='h-3 w-3' />
-                    {expiresLabel}
-                  </p>
-                ) : null}
               </div>
 
+              {expiresAt ? (
+                <ExpiryCountdown expiresAt={expiresAt} />
+              ) : expiresLabel ? (
+                <p className='inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500'>
+                  <Clock className='h-3.5 w-3.5' />
+                  {expiresLabel}
+                </p>
+              ) : null}
+
               {orderId || description ? (
-                <div className='space-y-2.5 text-xs'>
+                <div className='space-y-2 rounded-xl border border-zinc-200/80 bg-white/70 px-4 py-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/60'>
                   {orderId ? (
                     <div className='flex items-center justify-between gap-3'>
                       <span className='text-zinc-500'>Reference</span>
@@ -657,9 +696,9 @@ export function DuckPayCheckoutView({
               ) : null}
             </div>
 
-            <div className='mt-12 space-y-4'>
+            <div className='space-y-3 pt-4'>
               {hasSupport ? (
-                <div className='space-y-2'>
+                <div className='space-y-1.5'>
                   <p className='text-[11px] font-medium text-zinc-500'>
                     Need help?
                   </p>
@@ -671,9 +710,9 @@ export function DuckPayCheckoutView({
           </div>
         </aside>
 
-        {/* Right Half: Same 2-step flow as mobile */}
-        <div className='flex flex-col bg-white px-10 py-14 lg:px-16 dark:bg-zinc-950'>
-          <div className='mr-auto w-full max-w-md space-y-6'>
+        {/* Right Half: Same 2-step flow as mobile, centered within viewport */}
+        <div className='no-scrollbar flex h-full flex-col justify-center overflow-y-auto bg-white px-10 py-8 lg:px-16 dark:bg-zinc-950'>
+          <div className='mr-auto w-full max-w-md space-y-5'>
             {enabledWallets.length === 0 ? (
               <div className='rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-900/40'>
                 <p className='text-sm font-medium text-foreground'>
@@ -754,6 +793,101 @@ export function DuckPayCheckoutView({
             )}
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function ExpiryCountdown({ expiresAt }: { expiresAt: string }) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const targetMs = new Date(expiresAt).getTime()
+  const remainingSec = Math.max(0, Math.floor((targetMs - now) / 1000))
+  const days = Math.floor(remainingSec / 86400)
+  const hours = Math.floor((remainingSec % 86400) / 3600)
+  const minutes = Math.floor((remainingSec % 3600) / 60)
+  const seconds = remainingSec % 60
+  const isUrgent = remainingSec > 0 && remainingSec < 300
+
+  const units =
+    days > 0
+      ? [
+          { label: 'Days', value: String(days).padStart(2, '0') },
+          { label: 'Hrs', value: String(hours).padStart(2, '0') },
+          { label: 'Min', value: String(minutes).padStart(2, '0') },
+          { label: 'Sec', value: String(seconds).padStart(2, '0') },
+        ]
+      : [
+          { label: 'Hrs', value: String(hours).padStart(2, '0') },
+          { label: 'Min', value: String(minutes).padStart(2, '0') },
+          { label: 'Sec', value: String(seconds).padStart(2, '0') },
+        ]
+
+  const expiryDateText = (() => {
+    try {
+      return new Date(expiresAt).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    } catch {
+      return ''
+    }
+  })()
+
+  return (
+    <div className='rounded-2xl border border-zinc-200/80 bg-white/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/60'>
+      <div className='flex items-center justify-between gap-2 text-xs'>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 font-medium',
+            isUrgent
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-zinc-600 dark:text-zinc-400',
+          )}
+        >
+          <Clock className='h-3.5 w-3.5' />
+          {remainingSec === 0 ? 'Link expired' : 'Payment window'}
+        </span>
+        {expiryDateText ? (
+          <span className='font-mono text-[11px] text-zinc-400'>
+            Until {expiryDateText}
+          </span>
+        ) : null}
+      </div>
+
+      <div
+        className={cn(
+          'mt-3 grid gap-2',
+          units.length === 4 ? 'grid-cols-4' : 'grid-cols-3',
+        )}
+      >
+        {units.map((u) => (
+          <div
+            key={u.label}
+            className='rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-2 py-2 text-center dark:border-zinc-800 dark:bg-zinc-950/70'
+          >
+            <p
+              className={cn(
+                'font-mono text-lg font-semibold leading-none tabular-nums',
+                isUrgent
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-zinc-950 dark:text-zinc-50',
+              )}
+            >
+              {u.value}
+            </p>
+            <p className='mt-1 text-[10px] font-medium uppercase tracking-wider text-zinc-400'>
+              {u.label}
+            </p>
+          </div>
+        ))}
       </div>
     </div>
   )

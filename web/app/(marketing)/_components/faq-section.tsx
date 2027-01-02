@@ -10,23 +10,23 @@ import {
 const FAQS = [
   {
     q: 'Which wallets and banks are supported?',
-    a: 'DuckPay ships with 24+ built-in global and local rules including Wise, Revolut, Payoneer, PayPal, Cash App, Venmo, GCash, Maya, bKash, Easypaisa, JazzCash, SadaPay, NayaPay, and major local banks. You can also select any installed app on your Android device and add custom parser rules remotely.',
+    a: 'DuckVG ships with 24+ built-in global and local rules including Wise, Revolut, Payoneer, PayPal, Cash App, Venmo, GCash, Maya, bKash, Easypaisa, JazzCash, SadaPay, NayaPay, and major local banks. You can also select any installed app on your Android device and add custom parser rules remotely.',
   },
   {
-    q: 'Does DuckPay charge a percentage fee per transaction?',
+    q: 'Does DuckVG charge a percentage fee per transaction?',
     a: 'No. Payments go straight into your own wallet or bank account. You only pay the flat monthly plan for your device count, transaction volume, and API rate limit.',
   },
   {
     q: 'Does the Android app need SMS, Contacts, or Camera permissions?',
-    a: 'No. DuckPay only uses Notification Listener access for the specific apps you enable. QR scanning uses Google Play Services system scanner with zero CAMERA permission.',
+    a: 'No. DuckVG only uses Notification Listener access for the specific apps you enable. QR scanning uses Google Play Services system scanner with zero CAMERA permission.',
   },
   {
     q: 'What happens if my phone temporarily loses internet?',
-    a: 'Every incoming payment notification is saved first to an on-device persistent queue marked Waiting. As soon as connectivity returns, DuckPay flushes items sequentially and flips them to Sent.',
+    a: 'Every incoming payment notification is saved first to an on-device persistent queue marked Waiting. As soon as connectivity returns, DuckVG flushes items sequentially and flips them to Sent.',
   },
   {
     q: 'Do OTP, promo, or outgoing notifications count toward my quota?',
-    a: 'No. DuckPay filters out OTP, login, promo, cashback, and outgoing debit notifications automatically. Only real parsed incoming payments stored in your account count toward your monthly quota.',
+    a: 'No. DuckVG filters out OTP, login, promo, cashback, and outgoing debit notifications automatically. Only real parsed incoming payments stored in your account count toward your monthly quota.',
   },
   {
     q: 'How do I verify payments from my store?',

@@ -102,7 +102,7 @@ class DuckPayForwarderClient(
             val req = Request.Builder()
                 .url(url)
                 .header("x-api-key", deviceKey)
-                .header("User-Agent", "DuckPay/1.0.0 (Android)")
+                .header("User-Agent", "DuckVG/1.0.0 (Android)")
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
@@ -153,7 +153,7 @@ class DuckPayForwarderClient(
             try {
                 val builder = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "DuckPay/1.0.0 (Android)")
+                    .header("User-Agent", "DuckVG/1.0.0 (Android)")
                     .post(body)
                 headers.forEach { (k, v) -> builder.header(k, v) }
                 client.newCall(builder.build()).execute().use { resp ->
