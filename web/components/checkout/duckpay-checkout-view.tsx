@@ -1,19 +1,24 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
   Clock,
   Copy,
+  Landmark,
   Loader2,
+  Lock,
   Mail,
   MessageCircle,
   Phone,
   ShieldCheck,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Routes } from '@/config/routes'
 import type {
   StoreCheckoutBranding,
   StoredMerchantWalletItem,
@@ -74,8 +79,6 @@ function formatAmount(amount: number, currency: string): string {
   return `${code} ${formatted}`
 }
 
-const VERIFY_FORM_ID = 'duckpay-verify-form'
-
 export function DuckPayCheckoutView({
   branding,
   wallets,
@@ -105,6 +108,7 @@ export function DuckPayCheckoutView({
   const [selectedProvider, setSelectedProvider] = useState<string>(
     enabledWallets[0]?.provider ?? '',
   )
+  const [mobileStep, setMobileStep] = useState<1 | 2>(1)
   const [txId, setTxId] = useState('')
   const [senderName, setSenderName] = useState('')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
@@ -131,7 +135,7 @@ export function DuckPayCheckoutView({
     ? templateByProvider.get(activeWallet.provider) ?? null
     : null
 
-  const storeName = branding.storeName.trim() || 'Your Store'
+  const storeName = branding.storeName.trim() || 'Merchant'
   const activeCurrency = activeWallet?.currency || currency
   const whatsappHref = normalizeWhatsappHref(branding.whatsapp)
   const formattedAmount = formatAmount(amount, activeCurrency)
@@ -169,147 +173,463 @@ export function DuckPayCheckoutView({
 
   const submitDisabled = previewMode || verifying || !txId.trim()
 
-  const brandAvatar =
-    branding.logoUrl.trim() && !logoFailed ? (
+  const brandAvatar = (size: 'sm' | 'md' = 'md') => {
+    const dim = size === 'sm' ? 'h-8 w-8 text-[11px]' : 'h-11 w-11 text-sm'
+    return branding.logoUrl.trim() && !logoFailed ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={branding.logoUrl.trim()}
         alt={`${storeName} logo`}
         onError={() => setLogoFailed(true)}
-        className='h-9 w-9 shrink-0 rounded-full border border-border bg-white object-cover'
+        className={cn(
+          dim,
+          'shrink-0 rounded-full border border-zinc-200 bg-white object-cover shadow-2xs dark:border-zinc-800',
+        )}
       />
     ) : (
-      <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+      <div
+        className={cn(
+          dim,
+          'flex shrink-0 items-center justify-center rounded-full bg-zinc-900 font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900',
+        )}
+      >
         {initialsFor(storeName)}
       </div>
     )
+  }
 
   const supportLinks = hasSupport ? (
-    <div className='flex flex-wrap gap-2'>
+    <div className='flex flex-wrap items-center justify-center gap-2 md:justify-start'>
       {whatsappHref ? (
         <a
           href={whatsappHref}
           target='_blank'
           rel='noopener noreferrer'
-          className='inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted'
+          className='inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
         >
-          <MessageCircle className='h-3.5 w-3.5 text-primary' />
+          <MessageCircle className='h-3.5 w-3.5 text-zinc-500' />
           WhatsApp
         </a>
       ) : null}
       {branding.phone.trim() ? (
         <a
           href={`tel:${branding.phone.trim()}`}
-          className='inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted'
+          className='inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
         >
-          <Phone className='h-3.5 w-3.5 text-primary' />
+          <Phone className='h-3.5 w-3.5 text-zinc-500' />
           {branding.phone.trim()}
         </a>
       ) : null}
       {branding.email.trim() ? (
         <a
           href={`mailto:${branding.email.trim()}`}
-          className='inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted'
+          className='inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
         >
-          <Mail className='h-3.5 w-3.5 text-primary' />
+          <Mail className='h-3.5 w-3.5 text-zinc-500' />
           {branding.email.trim()}
         </a>
       ) : null}
     </div>
   ) : null
 
-  const footerLink = footer.show ? (
-    <div className='text-[11px] text-muted-foreground'>
-      {footer.url ? (
-        <a
-          href={footer.url}
-          target='_blank'
-          rel='noopener noreferrer'
-          className='underline-offset-4 hover:text-foreground hover:underline'
-        >
-          {footer.text}
-        </a>
+  const trustFooter = (
+    <div className='flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-zinc-400 dark:text-zinc-500 md:justify-start'>
+      {footer.show ? (
+        footer.url ? (
+          <a
+            href={footer.url}
+            target='_blank'
+            rel='noopener noreferrer'
+            className='inline-flex items-center gap-1 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300'
+          >
+            <Lock className='h-3 w-3' />
+            {footer.text}
+          </a>
+        ) : (
+          <span className='inline-flex items-center gap-1'>
+            <Lock className='h-3 w-3' />
+            {footer.text}
+          </span>
+        )
       ) : (
-        <span>{footer.text}</span>
+        <span className='inline-flex items-center gap-1'>
+          <Lock className='h-3 w-3' />
+          Instant verified checkout
+        </span>
       )}
+      <span>·</span>
+      <Link
+        href={Routes.termsOfService}
+        target='_blank'
+        className='transition-colors hover:text-zinc-600 dark:hover:text-zinc-300'
+      >
+        Terms
+      </Link>
+      <Link
+        href={Routes.privacyPolicy}
+        target='_blank'
+        className='transition-colors hover:text-zinc-600 dark:hover:text-zinc-300'
+      >
+        Privacy
+      </Link>
+    </div>
+  )
+
+  const walletSelector =
+    enabledWallets.length > 1 ? (
+      <div className='space-y-2'>
+        <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
+          Select payment method
+        </p>
+        <div className='flex flex-wrap gap-2'>
+          {enabledWallets.map((w) => {
+            const selected = activeWallet?.provider === w.provider
+            return (
+              <button
+                key={w.id || w.provider}
+                type='button'
+                onClick={() => setSelectedProvider(w.provider)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors',
+                  selected
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800',
+                )}
+              >
+                {selected ? <Check className='h-3.5 w-3.5' /> : null}
+                {w.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    ) : null
+
+  const recipientCard = activeWallet ? (
+    <div className='overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900/60'>
+      <div className='flex items-center justify-between gap-2 border-b border-zinc-100 bg-zinc-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900'>
+        <span className='inline-flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100'>
+          <Landmark className='h-3.5 w-3.5 text-zinc-500' />
+          Transfer via {activeWallet.label}
+        </span>
+        <span className='font-mono text-[11px] font-medium text-zinc-500'>
+          {activeCurrency}
+        </span>
+      </div>
+
+      <div className='divide-y divide-zinc-100 dark:divide-zinc-800'>
+        <CopyRow
+          label='Account Number'
+          value={activeWallet.accountNumber}
+          mono
+          prominent
+          copied={copiedKey === 'number'}
+          onCopy={() => copyValue('number', activeWallet.accountNumber)}
+        />
+        <CopyRow
+          label='Account Title'
+          value={activeWallet.accountTitle}
+          copied={copiedKey === 'title'}
+          onCopy={() => copyValue('title', activeWallet.accountTitle)}
+        />
+        {activeWallet.iban ? (
+          <CopyRow
+            label='IBAN'
+            value={activeWallet.iban}
+            mono
+            copied={copiedKey === 'iban'}
+            onCopy={() => copyValue('iban', activeWallet.iban || '')}
+          />
+        ) : null}
+        <CopyRow
+          label='Exact Amount'
+          value={formattedAmount}
+          mono
+          copied={copiedKey === 'amount'}
+          onCopy={() => copyValue('amount', String(amount))}
+        />
+      </div>
+
+      {activeWallet.instructions ? (
+        <div className='border-t border-zinc-100 bg-zinc-50/60 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400'>
+          {activeWallet.instructions}
+        </div>
+      ) : null}
     </div>
   ) : null
 
-  return (
-    <div className='mx-auto w-full md:max-w-4xl'>
-      {/* Mobile Sticky App Bar */}
-      <header className='sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur md:hidden'>
-        <div className='flex min-w-0 items-center gap-2.5'>
-          {brandAvatar}
-          <div className='min-w-0'>
-            <p className='truncate text-sm font-semibold text-foreground'>
-              {storeName}
-            </p>
-            {orderId ? (
-              <p className='truncate font-mono text-[11px] text-muted-foreground'>
-                {orderId}
-              </p>
-            ) : description ? (
-              <p className='truncate text-xs text-muted-foreground'>
-                {description}
-              </p>
-            ) : null}
-          </div>
+  const verifyFormFields = (
+    <form onSubmit={handleSubmit} className='space-y-4'>
+      <div className='grid gap-3.5 md:grid-cols-2'>
+        <div className='space-y-1.5'>
+          <Label
+            htmlFor='duckpay-tx-id'
+            className='text-xs font-medium text-zinc-700 dark:text-zinc-300'
+          >
+            {activeTemplate?.buyerInputs.primary.label || 'Transaction ID'}
+          </Label>
+          <Input
+            id='duckpay-tx-id'
+            required
+            value={txId}
+            onChange={(e) => setTxId(e.target.value)}
+            placeholder={
+              activeTemplate?.buyerInputs.primary.placeholder ||
+              'Enter Transaction ID'
+            }
+            disabled={verifying}
+            className='h-10 rounded-xl border-zinc-200 bg-white font-mono text-sm placeholder:text-xs placeholder:text-zinc-400 focus-visible:border-zinc-900 focus-visible:ring-zinc-900/10 dark:border-zinc-800 dark:bg-zinc-950'
+          />
         </div>
-        <div className='shrink-0 text-right'>
-          <p className='text-base font-semibold tracking-tight tabular-nums text-foreground'>
-            {formattedAmount}
-          </p>
-          {expiresLabel ? (
-            <p className='inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground'>
-              <Clock className='h-2.5 w-2.5' />
-              {expiresLabel}
-            </p>
+
+        <div className='space-y-1.5'>
+          <Label
+            htmlFor='duckpay-sender-name'
+            className='text-xs font-medium text-zinc-700 dark:text-zinc-300'
+          >
+            {activeTemplate?.buyerInputs.fallback.label || 'Sender Name'}{' '}
+            <span className='font-normal text-zinc-400'>(optional)</span>
+          </Label>
+          <Input
+            id='duckpay-sender-name'
+            value={senderName}
+            onChange={(e) => setSenderName(e.target.value)}
+            placeholder='Name on your account'
+            disabled={verifying}
+            className='h-10 rounded-xl border-zinc-200 bg-white text-sm placeholder:text-xs placeholder:text-zinc-400 focus-visible:border-zinc-900 focus-visible:ring-zinc-900/10 dark:border-zinc-800 dark:bg-zinc-950'
+          />
+        </div>
+      </div>
+
+      {statusMessage ? (
+        <div className='flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'>
+          <span className='inline-flex items-center gap-2'>
+            <Loader2 className='h-3.5 w-3.5 shrink-0 animate-spin text-zinc-900 dark:text-zinc-100' />
+            {statusMessage}
+          </span>
+          {onCancelWait ? (
+            <button
+              type='button'
+              onClick={onCancelWait}
+              className='shrink-0 font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+            >
+              Cancel
+            </button>
           ) : null}
         </div>
-      </header>
+      ) : null}
 
-      {/* Main Split Container (Full-bleed on mobile, 2-column card on desktop) */}
-      <div className='bg-card md:grid md:grid-cols-12 md:overflow-hidden md:rounded-2xl md:border md:border-border md:shadow-sm'>
-        {/* Desktop Left Column: Order Summary & Brand */}
-        <aside className='hidden md:col-span-5 md:flex md:flex-col md:justify-between md:border-r md:border-border md:bg-shell/35 md:p-7'>
-          <div className='space-y-6'>
-            <div className='flex items-center gap-3'>
-              {brandAvatar}
-              <p className='truncate text-sm font-semibold text-foreground'>
-                {storeName}
+      {errorMessage ? (
+        <p className='rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive'>
+          {errorMessage}
+        </p>
+      ) : null}
+
+      <button
+        type='submit'
+        disabled={submitDisabled}
+        className={cn(
+          'inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all',
+          submitDisabled
+            ? 'cursor-not-allowed bg-zinc-200 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
+            : 'bg-zinc-900 text-white shadow-xs hover:bg-zinc-800 active:scale-[0.99] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200',
+        )}
+      >
+        {verifying ? (
+          <Loader2 className='h-4 w-4 animate-spin' />
+        ) : (
+          <ShieldCheck className='h-4 w-4' />
+        )}
+        {verifying
+          ? 'Verifying payment…'
+          : previewMode
+            ? 'Verify Payment (Preview)'
+            : `Verify ${formattedAmount}`}
+      </button>
+    </form>
+  )
+
+  return (
+    <div className='mx-auto w-full md:max-w-4xl'>
+      {/* ==================== MOBILE MULTI-STEP VIEW (<768px) ==================== */}
+      <div className='min-h-screen px-4 pb-10 pt-5 md:hidden'>
+        {/* Step Indicator Header */}
+        <div className='mb-5 flex items-center justify-between'>
+          {mobileStep === 2 ? (
+            <button
+              type='button'
+              onClick={() => setMobileStep(1)}
+              disabled={verifying}
+              className='inline-flex items-center gap-1.5 rounded-lg py-1 pr-2 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+            >
+              <ArrowLeft className='h-4 w-4' />
+              Back
+            </button>
+          ) : (
+            <span className='inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500'>
+              <Lock className='h-3.5 w-3.5' />
+              Secure checkout
+            </span>
+          )}
+
+          <div className='flex items-center gap-1.5'>
+            <span
+              className={cn(
+                'h-1.5 w-6 rounded-full transition-colors',
+                mobileStep === 1
+                  ? 'bg-zinc-900 dark:bg-zinc-100'
+                  : 'bg-zinc-300 dark:bg-zinc-700',
+              )}
+            />
+            <span
+              className={cn(
+                'h-1.5 w-6 rounded-full transition-colors',
+                mobileStep === 2
+                  ? 'bg-zinc-900 dark:bg-zinc-100'
+                  : 'bg-zinc-300 dark:bg-zinc-700',
+              )}
+            />
+          </div>
+        </div>
+
+        {enabledWallets.length === 0 ? (
+          <div className='rounded-2xl border border-dashed border-zinc-300 bg-white px-5 py-10 text-center dark:border-zinc-800 dark:bg-zinc-900'>
+            <p className='text-sm font-medium text-foreground'>
+              No receiving wallets enabled
+            </p>
+            <p className='mt-1 text-xs text-muted-foreground'>
+              Ask the store to enable a wallet in Settings → Wallets.
+            </p>
+          </div>
+        ) : mobileStep === 1 ? (
+          /* MOBILE STEP 1: Review Amount & Transfer Details */
+          <div className='space-y-4'>
+            {/* Mercury-style Centered Merchant & Amount Hero */}
+            <div className='overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-center dark:border-zinc-800 dark:bg-zinc-900/60'>
+              <div className='flex flex-col items-center px-5 pb-5 pt-6'>
+                {brandAvatar('md')}
+                <p className='mt-2.5 text-sm font-medium text-zinc-600 dark:text-zinc-300'>
+                  {storeName}
+                </p>
+                <p className='mt-1 text-3xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50'>
+                  {formattedAmount}
+                </p>
+                {orderId || description ? (
+                  <p className='mt-1.5 max-w-xs truncate text-xs text-zinc-500'>
+                    {description || `Ref ${orderId}`}
+                  </p>
+                ) : null}
+              </div>
+              <div className='border-t border-zinc-100 bg-zinc-50/70 px-4 py-2.5 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900'>
+                <span className='inline-flex items-center gap-1.5'>
+                  <Clock className='h-3 w-3' />
+                  {expiresLabel || 'Active link'} · Instant automatic verification
+                </span>
+              </div>
+            </div>
+
+            {walletSelector}
+            {recipientCard}
+
+            <button
+              type='button'
+              onClick={() => setMobileStep(2)}
+              className='inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-zinc-800 active:scale-[0.99] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200'
+            >
+              I&apos;ve sent the payment
+              <ArrowRight className='h-4 w-4' />
+            </button>
+
+            <div className='space-y-3 pt-2'>
+              {supportLinks}
+              {trustFooter}
+            </div>
+          </div>
+        ) : (
+          /* MOBILE STEP 2: Enter Transaction ID & Verify */
+          <div className='space-y-5'>
+            <div className='flex items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/60'>
+              <div className='flex min-w-0 items-center gap-2.5'>
+                {brandAvatar('sm')}
+                <div className='min-w-0'>
+                  <p className='truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100'>
+                    {storeName}
+                  </p>
+                  <p className='truncate text-[11px] text-zinc-500'>
+                    {activeWallet?.label}
+                  </p>
+                </div>
+              </div>
+              <p className='shrink-0 font-mono text-sm font-semibold tabular-nums text-zinc-950 dark:text-zinc-50'>
+                {formattedAmount}
               </p>
             </div>
 
-            <div className='space-y-1.5'>
-              <p className='text-xs font-medium text-muted-foreground'>
-                Amount to pay
-              </p>
-              <p className='text-3xl font-semibold tracking-tight tabular-nums text-foreground'>
+            <div className='space-y-4 rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/60'>
+              <div>
+                <h1 className='text-base font-semibold text-zinc-950 dark:text-zinc-50'>
+                  Confirm your transfer
+                </h1>
+                <p className='mt-0.5 text-xs text-zinc-500'>
+                  Enter the Transaction ID from your {activeWallet?.label} receipt.
+                </p>
+              </div>
+              {verifyFormFields}
+            </div>
+
+            <div className='space-y-3 pt-1'>
+              {supportLinks}
+              {trustFooter}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ==================== DESKTOP 2-COLUMN VIEW (>=768px) ==================== */}
+      <div className='hidden md:grid md:grid-cols-12 md:overflow-hidden md:rounded-2xl md:border md:border-zinc-200/90 md:bg-white md:shadow-sm dark:md:border-zinc-800 dark:md:bg-zinc-950'>
+        {/* Left Column: Merchant Brand & Amount Summary */}
+        <aside className='flex flex-col justify-between border-r border-zinc-200/80 bg-zinc-50/70 p-8 md:col-span-5 dark:border-zinc-800 dark:bg-zinc-900/40'>
+          <div className='space-y-6'>
+            <div className='flex items-center gap-3'>
+              {brandAvatar('md')}
+              <div className='min-w-0'>
+                <p className='truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50'>
+                  {storeName}
+                </p>
+                <p className='inline-flex items-center gap-1 text-[11px] text-zinc-500'>
+                  <Lock className='h-3 w-3' />
+                  Verified checkout
+                </p>
+              </div>
+            </div>
+
+            <div className='space-y-1.5 border-y border-zinc-200/80 py-6 dark:border-zinc-800'>
+              <p className='text-xs font-medium text-zinc-500'>Amount due</p>
+              <p className='text-4xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50'>
                 {formattedAmount}
               </p>
               {expiresLabel ? (
-                <p className='inline-flex items-center gap-1.5 pt-1 font-mono text-[11px] text-muted-foreground'>
+                <p className='inline-flex items-center gap-1.5 pt-1 font-mono text-[11px] text-zinc-500'>
                   <Clock className='h-3 w-3' />
                   {expiresLabel}
                 </p>
               ) : null}
             </div>
 
-            {(orderId || description) ? (
-              <div className='divide-y divide-border rounded-xl border border-border bg-card/70 text-xs'>
+            {orderId || description ? (
+              <div className='space-y-2.5 text-xs'>
                 {orderId ? (
-                  <div className='flex items-center justify-between gap-3 px-3.5 py-2.5'>
-                    <span className='text-muted-foreground'>Reference</span>
-                    <span className='truncate font-mono font-medium text-foreground'>
+                  <div className='flex items-center justify-between gap-3'>
+                    <span className='text-zinc-500'>Reference</span>
+                    <span className='truncate font-mono font-medium text-zinc-900 dark:text-zinc-100'>
                       {orderId}
                     </span>
                   </div>
                 ) : null}
                 {description ? (
-                  <div className='flex items-center justify-between gap-3 px-3.5 py-2.5'>
-                    <span className='shrink-0 text-muted-foreground'>Item</span>
-                    <span className='truncate text-right font-medium text-foreground'>
+                  <div className='flex items-center justify-between gap-3'>
+                    <span className='shrink-0 text-zinc-500'>Item</span>
+                    <span className='truncate text-right font-medium text-zinc-900 dark:text-zinc-100'>
                       {description}
                     </span>
                   </div>
@@ -318,23 +638,23 @@ export function DuckPayCheckoutView({
             ) : null}
           </div>
 
-          <div className='mt-8 space-y-4 border-t border-border pt-5'>
+          <div className='mt-10 space-y-4'>
             {hasSupport ? (
               <div className='space-y-2'>
-                <p className='text-[11px] font-medium text-muted-foreground'>
+                <p className='text-[11px] font-medium text-zinc-500'>
                   Need help?
                 </p>
                 {supportLinks}
               </div>
             ) : null}
-            {footerLink}
+            {trustFooter}
           </div>
         </aside>
 
-        {/* Right Column (Desktop) / Full-bleed Body (Mobile) */}
-        <div className='space-y-5 px-4 pb-28 pt-5 md:col-span-7 md:space-y-6 md:p-7'>
+        {/* Right Column: Transfer Details + Verification Form */}
+        <div className='space-y-6 p-8 md:col-span-7'>
           {enabledWallets.length === 0 ? (
-            <div className='rounded-xl border border-dashed border-border bg-shell/30 px-4 py-10 text-center'>
+            <div className='rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-900/40'>
               <p className='text-sm font-medium text-foreground'>
                 No receiving wallets enabled
               </p>
@@ -344,220 +664,18 @@ export function DuckPayCheckoutView({
             </div>
           ) : (
             <>
-              {/* Payment Method */}
-              <div className='space-y-2'>
-                <p className='text-xs font-medium text-muted-foreground'>
-                  Payment method
+              {walletSelector}
+              {recipientCard}
+              <div className='space-y-3 border-t border-zinc-100 pt-5 dark:border-zinc-800'>
+                <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
+                  Confirm your transfer
                 </p>
-                <div className='flex flex-wrap gap-2'>
-                  {enabledWallets.map((w) => {
-                    const selected = activeWallet?.provider === w.provider
-                    return (
-                      <button
-                        key={w.id || w.provider}
-                        type='button'
-                        onClick={() => setSelectedProvider(w.provider)}
-                        className={cn(
-                          'rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors md:rounded-lg md:px-3 md:py-1.5',
-                          selected
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-background text-foreground hover:bg-shell',
-                        )}
-                      >
-                        {w.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Account Details */}
-              {activeWallet ? (
-                <div className='space-y-2'>
-                  <p className='text-xs font-medium text-muted-foreground'>
-                    Send exact amount to
-                  </p>
-                  <div className='divide-y divide-border rounded-xl border border-border bg-shell/25'>
-                    <CopyRow
-                      label='Account Title'
-                      value={activeWallet.accountTitle}
-                      copied={copiedKey === 'title'}
-                      onCopy={() =>
-                        copyValue('title', activeWallet.accountTitle)
-                      }
-                    />
-                    <CopyRow
-                      label='Account / Number'
-                      value={activeWallet.accountNumber}
-                      mono
-                      copied={copiedKey === 'number'}
-                      onCopy={() =>
-                        copyValue('number', activeWallet.accountNumber)
-                      }
-                    />
-                    {activeWallet.iban ? (
-                      <CopyRow
-                        label='IBAN'
-                        value={activeWallet.iban}
-                        mono
-                        copied={copiedKey === 'iban'}
-                        onCopy={() =>
-                          copyValue('iban', activeWallet.iban || '')
-                        }
-                      />
-                    ) : null}
-                    <CopyRow
-                      label='Exact Amount'
-                      value={formattedAmount}
-                      mono
-                      copied={copiedKey === 'amount'}
-                      onCopy={() => copyValue('amount', String(amount))}
-                    />
-                  </div>
-                  {activeWallet.instructions ? (
-                    <p className='text-xs text-muted-foreground'>
-                      {activeWallet.instructions}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {/* Verification Form */}
-              {activeWallet ? (
-                <form
-                  id={VERIFY_FORM_ID}
-                  onSubmit={handleSubmit}
-                  className='space-y-3.5'
-                >
-                  <div className='grid gap-3 sm:grid-cols-2'>
-                    <div className='space-y-1.5'>
-                      <Label
-                        htmlFor='duckpay-tx-id'
-                        className='text-xs font-medium'
-                      >
-                        {activeTemplate?.buyerInputs.primary.label ||
-                          'Transaction ID'}
-                      </Label>
-                      <Input
-                        id='duckpay-tx-id'
-                        required
-                        value={txId}
-                        onChange={(e) => setTxId(e.target.value)}
-                        placeholder={
-                          activeTemplate?.buyerInputs.primary.placeholder ||
-                          'Enter Transaction ID'
-                        }
-                        disabled={verifying}
-                        className='h-9 font-mono text-sm'
-                      />
-                    </div>
-
-                    <div className='space-y-1.5'>
-                      <Label
-                        htmlFor='duckpay-sender-name'
-                        className='text-xs font-medium'
-                      >
-                        {activeTemplate?.buyerInputs.fallback.label ||
-                          'Sender Name'}{' '}
-                        <span className='font-normal text-muted-foreground'>
-                          (optional)
-                        </span>
-                      </Label>
-                      <Input
-                        id='duckpay-sender-name'
-                        value={senderName}
-                        onChange={(e) => setSenderName(e.target.value)}
-                        placeholder={
-                          activeTemplate?.buyerInputs.fallback.placeholder ||
-                          'Account holder name'
-                        }
-                        disabled={verifying}
-                        className='h-9 text-sm'
-                      />
-                    </div>
-                  </div>
-
-                  {statusMessage ? (
-                    <div className='flex items-center justify-between gap-2 rounded-xl border border-border bg-shell px-3.5 py-2.5 text-xs text-foreground'>
-                      <span className='inline-flex items-center gap-2'>
-                        <Loader2 className='h-3.5 w-3.5 shrink-0 animate-spin text-primary' />
-                        {statusMessage}
-                      </span>
-                      {onCancelWait ? (
-                        <button
-                          type='button'
-                          onClick={onCancelWait}
-                          className='shrink-0 font-medium text-muted-foreground hover:text-foreground'
-                        >
-                          Cancel
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {errorMessage ? (
-                    <p className='rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive'>
-                      {errorMessage}
-                    </p>
-                  ) : null}
-
-                  {/* Desktop Submit Button */}
-                  <Button
-                    type='submit'
-                    className='hidden w-full md:inline-flex'
-                    disabled={submitDisabled}
-                  >
-                    {verifying ? (
-                      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-                    ) : (
-                      <ShieldCheck className='mr-2 h-4 w-4' />
-                    )}
-                    {verifying
-                      ? 'Verifying payment…'
-                      : previewMode
-                        ? 'Verify Payment (Preview)'
-                        : 'Verify Payment'}
-                  </Button>
-                </form>
-              ) : null}
-
-              {/* Mobile Support & Footer */}
-              <div className='space-y-4 border-t border-border pt-4 md:hidden'>
-                {hasSupport ? (
-                  <div className='space-y-2'>
-                    <p className='text-[11px] font-medium text-muted-foreground'>
-                      Need help?
-                    </p>
-                    {supportLinks}
-                  </div>
-                ) : null}
-                {footerLink}
+                {verifyFormFields}
               </div>
             </>
           )}
         </div>
       </div>
-
-      {/* Mobile Sticky Bottom CTA Bar */}
-      {enabledWallets.length > 0 && activeWallet ? (
-        <div className='fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 backdrop-blur md:hidden'>
-          <Button
-            type='submit'
-            form={VERIFY_FORM_ID}
-            className='h-11 w-full rounded-xl text-sm font-medium'
-            disabled={submitDisabled}
-          >
-            {verifying ? (
-              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-            ) : (
-              <ShieldCheck className='mr-2 h-4 w-4' />
-            )}
-            {verifying
-              ? 'Verifying payment…'
-              : `Verify ${formattedAmount}`}
-          </Button>
-        </div>
-      ) : null}
     </div>
   )
 }
@@ -566,22 +684,29 @@ function CopyRow({
   label,
   value,
   mono = false,
+  prominent = false,
   copied,
   onCopy,
 }: {
   label: string
   value: string
   mono?: boolean
+  prominent?: boolean
   copied: boolean
   onCopy: () => void
 }) {
   return (
-    <div className='flex items-center justify-between gap-3 px-3.5 py-2.5'>
+    <div className='flex items-center justify-between gap-3 px-4 py-3'>
       <div className='min-w-0'>
-        <p className='text-[11px] text-muted-foreground'>{label}</p>
+        <p className='text-[11px] font-medium text-zinc-400 dark:text-zinc-500'>
+          {label}
+        </p>
         <p
           className={cn(
-            'truncate text-sm font-medium text-foreground md:text-xs',
+            'truncate text-zinc-950 dark:text-zinc-50',
+            prominent
+              ? 'text-base font-semibold tracking-tight'
+              : 'text-sm font-medium',
             mono && 'font-mono',
           )}
         >
@@ -597,7 +722,7 @@ function CopyRow({
           'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors',
           copied
             ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-            : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+            : 'border-zinc-200 bg-zinc-50/70 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
         )}
       >
         {copied ? (

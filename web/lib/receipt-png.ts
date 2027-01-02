@@ -65,20 +65,20 @@ export function downloadReceiptPng(input: ReceiptPngInput): void {
   ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, width, height)
 
-  // Subtle top warm-stone band
-  ctx.fillStyle = '#FAF8F5'
+  // Subtle neutral header band
+  ctx.fillStyle = '#FAFAFA'
   ctx.fillRect(0, 0, width, headerHeight)
 
-  // Orange checkmark circle
+  // Emerald success checkmark circle
   const cx = width / 2
   const cy = 44
   ctx.beginPath()
-  ctx.arc(cx, cy, 20, 0, Math.PI * 2)
-  ctx.fillStyle = '#EA580C'
+  ctx.arc(cx, cy, 22, 0, Math.PI * 2)
+  ctx.fillStyle = '#DCFCE7'
   ctx.fill()
 
-  ctx.strokeStyle = '#FFFFFF'
-  ctx.lineWidth = 3
+  ctx.strokeStyle = '#059669'
+  ctx.lineWidth = 2.75
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.beginPath()
@@ -88,23 +88,23 @@ export function downloadReceiptPng(input: ReceiptPngInput): void {
   ctx.stroke()
 
   // Title
-  ctx.fillStyle = '#1C1917'
-  ctx.font = '600 17px Inter, system-ui, -apple-system, sans-serif'
+  ctx.fillStyle = '#059669'
+  ctx.font = '600 12px Inter, system-ui, -apple-system, sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText('Payment Confirmed', cx, 88)
+  ctx.fillText('PAYMENT CONFIRMED', cx, 88)
 
   // Amount
-  ctx.fillStyle = '#1C1917'
+  ctx.fillStyle = '#09090B'
   ctx.font = '700 28px Inter, system-ui, -apple-system, sans-serif'
-  ctx.fillText(formatAmount(input.amount, input.currency), cx, 128)
+  ctx.fillText(formatAmount(input.amount, input.currency), cx, 126)
 
   // Store subtitle
-  ctx.fillStyle = '#78716C'
+  ctx.fillStyle = '#71717A'
   ctx.font = '500 12px Inter, system-ui, -apple-system, sans-serif'
-  ctx.fillText(input.storeName || 'Merchant', cx, 150)
+  ctx.fillText(input.storeName || 'Merchant', cx, 148)
 
   // Header divider
-  ctx.strokeStyle = '#E7E5E4'
+  ctx.strokeStyle = '#E4E4E7'
   ctx.lineWidth = 1
   ctx.beginPath()
   ctx.moveTo(0, headerHeight)
@@ -116,12 +116,12 @@ export function downloadReceiptPng(input: ReceiptPngInput): void {
   for (let i = 0; i < rows.length; i++) {
     const [label, value] = rows[i]
     ctx.textAlign = 'left'
-    ctx.fillStyle = '#78716C'
+    ctx.fillStyle = '#71717A'
     ctx.font = '500 12px Inter, system-ui, -apple-system, sans-serif'
     ctx.fillText(label, 28, y + 24)
 
     ctx.textAlign = 'right'
-    ctx.fillStyle = '#1C1917'
+    ctx.fillStyle = '#09090B'
     ctx.font =
       label === 'Transaction ID'
         ? '600 12px ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -129,7 +129,7 @@ export function downloadReceiptPng(input: ReceiptPngInput): void {
     ctx.fillText(value, width - 28, y + 24)
 
     if (i < rows.length - 1) {
-      ctx.strokeStyle = '#F5F5F4'
+      ctx.strokeStyle = '#F4F4F5'
       ctx.beginPath()
       ctx.moveTo(28, y + rowHeight)
       ctx.lineTo(width - 28, y + rowHeight)
