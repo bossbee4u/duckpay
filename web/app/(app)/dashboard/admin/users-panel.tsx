@@ -79,21 +79,29 @@ export default function AdminUsersPanel({ enabled }: { enabled: boolean }) {
           rows.map((u) => (
             <div
               key={u.id}
-              className='flex flex-col gap-2 px-6 py-3 sm:flex-row sm:items-center sm:justify-between'
+              className='flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6'
             >
-              <div className='text-sm'>
+              <div className='min-w-0 text-sm'>
                 <div className='flex items-center gap-2'>
-                  <span className='font-medium'>{u.name || u.email}</span>
-                  {u.role === 'ADMIN' && <Badge variant='outline'>ADMIN</Badge>}
+                  <span className='truncate font-medium'>
+                    {u.name || u.email}
+                  </span>
+                  {u.role === 'ADMIN' && (
+                    <Badge variant='outline' className='text-[10px]'>
+                      ADMIN
+                    </Badge>
+                  )}
                 </div>
-                <p className='font-mono text-xs text-muted-foreground'>{u.email}</p>
+                <p className='truncate font-mono text-xs text-muted-foreground'>
+                  {u.email}
+                </p>
               </div>
               <Select
                 value={u.tier}
                 disabled={assignPlan.isPending}
                 onValueChange={(tier) => assignPlan.mutate({ email: u.email, tier })}
               >
-                <SelectTrigger className='w-36'>
+                <SelectTrigger className='w-full max-sm:h-10 sm:w-36'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

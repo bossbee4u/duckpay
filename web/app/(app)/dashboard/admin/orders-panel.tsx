@@ -83,12 +83,12 @@ export default function AdminOrdersPanel({ enabled }: { enabled: boolean }) {
           rows.map((o) => (
             <div
               key={o._id}
-              className='flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between'
+              className='flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6'
             >
-              <div className='space-y-0.5 text-sm'>
+              <div className='min-w-0 space-y-1 text-sm'>
                 <div className='flex flex-wrap items-center gap-2'>
-                  <span className='font-medium'>{o.userEmail}</span>
-                  <Badge variant='outline'>
+                  <span className='truncate font-medium'>{o.userEmail}</span>
+                  <Badge variant='outline' className='text-[10px]'>
                     {o.targetTier} · {o.billingCycle}
                   </Badge>
                   <Badge
@@ -99,28 +99,31 @@ export default function AdminOrdersPanel({ enabled }: { enabled: boolean }) {
                           ? 'destructive'
                           : 'secondary'
                     }
+                    className='text-[10px]'
                   >
                     {o.status}
                   </Badge>
                 </div>
-                <p className='font-mono text-xs text-muted-foreground'>
+                <p className='break-words font-mono text-xs text-muted-foreground'>
                   Rs. {o.amountPkr.toLocaleString()} · {o.paymentMethod.toUpperCase()} ·{' '}
                   {o.transactionId} · {o.senderName}
                 </p>
               </div>
               {o.status === 'PENDING' && (
-                <div className='flex items-center gap-2'>
+                <div className='grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center'>
                   <Button
                     size='sm'
+                    className='max-sm:h-10'
                     disabled={approve.isPending}
                     onClick={() => approve.mutate(o._id)}
                   >
                     <CheckCircle2 className='mr-1.5 h-3.5 w-3.5' />
-                    Approve &amp; Activate
+                    Approve
                   </Button>
                   <Button
                     size='sm'
                     variant='outline'
+                    className='max-sm:h-10'
                     disabled={reject.isPending}
                     onClick={() => reject.mutate(o._id)}
                   >

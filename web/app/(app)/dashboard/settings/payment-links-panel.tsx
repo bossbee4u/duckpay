@@ -272,22 +272,13 @@ export default function PaymentLinksPanel({
               </p>
             </div>
           ) : (
-            <div className='overflow-x-auto'>
-              <table className='w-full text-left text-xs'>
-                <thead>
-                  <tr className='border-b border-border text-muted-foreground'>
-                    <th className='pb-2.5 pr-4 font-medium'>Status</th>
-                    <th className='pb-2.5 pr-4 font-medium'>Amount</th>
-                    <th className='pb-2.5 pr-4 font-medium'>Reference</th>
-                    <th className='pb-2.5 pr-4 font-medium'>Source</th>
-                    <th className='pb-2.5 pr-4 font-medium'>Wallet / Trx ID</th>
-                    <th className='pb-2.5 text-right font-medium'>Actions</th>
-                  </tr>
-                </thead>
-                <tbody className='divide-y divide-border'>
-                  {sessions.map((s) => (
-                    <tr key={s.sessionId}>
-                      <td className='py-3 pr-4'>
+            <>
+              {/* Mobile list view (<768px) */}
+              <div className='divide-y divide-border md:hidden'>
+                {sessions.map((s) => (
+                  <div key={s.sessionId} className='space-y-1.5 py-3 first:pt-0 last:pb-0'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <div className='flex min-w-0 items-center gap-2'>
                         <Badge
                           variant={
                             s.status === 'PAID'
@@ -300,56 +291,134 @@ export default function PaymentLinksPanel({
                         >
                           {s.status}
                         </Badge>
-                      </td>
-                      <td className='py-3 pr-4 font-medium tabular-nums'>
+                        <span className='truncate text-xs font-medium text-foreground'>
+                          {s.orderId || s.description || s.sessionId.slice(0, 12)}
+                        </span>
+                      </div>
+                      <span className='shrink-0 text-sm font-semibold tabular-nums text-foreground'>
                         {formatAmount(s.amount, s.currency)}
-                      </td>
-                      <td className='py-3 pr-4 text-muted-foreground'>
-                        {s.orderId || s.description || (
-                          <span className='font-mono text-[11px]'>
-                            {s.sessionId.slice(0, 12)}…
-                          </span>
-                        )}
-                      </td>
-                      <td className='py-3 pr-4 text-muted-foreground'>
-                        {s.source === 'PAYMENT_LINK' ? 'Link' : 'Store API'}
-                      </td>
-                      <td className='py-3 pr-4 font-mono text-[11px] text-muted-foreground'>
+                      </span>
+                    </div>
+
+                    <div className='flex items-center justify-between gap-2 text-xs text-muted-foreground'>
+                      <span className='truncate font-mono text-[11px]'>
                         {s.matchedTransactionId
                           ? `${s.matchedProvider || ''} · ${s.matchedTransactionId}`
-                          : '—'}
-                      </td>
-                      <td className='py-3 text-right'>
-                        <div className='inline-flex items-center gap-1'>
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='sm'
-                            onClick={() => copyUrl(s.sessionId, s.checkoutUrl)}
+                          : s.source === 'PAYMENT_LINK'
+                            ? 'Fast Pay Link'
+                            : 'Store API'}
+                      </span>
+                      <div className='inline-flex shrink-0 items-center gap-1'>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon'
+                          className='h-8 w-8'
+                          aria-label='Copy checkout link'
+                          onClick={() => copyUrl(s.sessionId, s.checkoutUrl)}
+                        >
+                          {copiedId === s.sessionId ? (
+                            <Check className='h-3.5 w-3.5 text-primary' />
+                          ) : (
+                            <Copy className='h-3.5 w-3.5' />
+                          )}
+                        </Button>
+                        <Button asChild variant='ghost' size='icon' className='h-8 w-8'>
+                          <a
+                            href={s.checkoutUrl}
+                            target='_blank'
+                            rel='noopener noreferrer'
+                            aria-label='Open checkout link'
                           >
-                            {copiedId === s.sessionId ? (
-                              <Check className='h-3.5 w-3.5 text-primary' />
-                            ) : (
-                              <Copy className='h-3.5 w-3.5' />
-                            )}
-                          </Button>
-                          <Button asChild variant='ghost' size='sm'>
-                            <a
-                              href={s.checkoutUrl}
-                              target='_blank'
-                              rel='noopener noreferrer'
-                              aria-label='Open checkout link'
-                            >
-                              <ExternalLink className='h-3.5 w-3.5' />
-                            </a>
-                          </Button>
-                        </div>
-                      </td>
+                            <ExternalLink className='h-3.5 w-3.5' />
+                          </a>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table view (>=768px) */}
+              <div className='hidden overflow-x-auto md:block'>
+                <table className='w-full text-left text-xs'>
+                  <thead>
+                    <tr className='border-b border-border text-muted-foreground'>
+                      <th className='pb-2.5 pr-4 font-medium'>Status</th>
+                      <th className='pb-2.5 pr-4 font-medium'>Amount</th>
+                      <th className='pb-2.5 pr-4 font-medium'>Reference</th>
+                      <th className='pb-2.5 pr-4 font-medium'>Source</th>
+                      <th className='pb-2.5 pr-4 font-medium'>Wallet / Trx ID</th>
+                      <th className='pb-2.5 text-right font-medium'>Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className='divide-y divide-border'>
+                    {sessions.map((s) => (
+                      <tr key={s.sessionId} className='hover:bg-muted/30'>
+                        <td className='py-3 pr-4'>
+                          <Badge
+                            variant={
+                              s.status === 'PAID'
+                                ? 'default'
+                                : s.status === 'PENDING'
+                                  ? 'secondary'
+                                  : 'outline'
+                            }
+                            className='text-[10px]'
+                          >
+                            {s.status}
+                          </Badge>
+                        </td>
+                        <td className='py-3 pr-4 font-medium tabular-nums'>
+                          {formatAmount(s.amount, s.currency)}
+                        </td>
+                        <td className='py-3 pr-4 text-muted-foreground'>
+                          {s.orderId || s.description || (
+                            <span className='font-mono text-[11px]'>
+                              {s.sessionId.slice(0, 12)}…
+                            </span>
+                          )}
+                        </td>
+                        <td className='py-3 pr-4 text-muted-foreground'>
+                          {s.source === 'PAYMENT_LINK' ? 'Link' : 'Store API'}
+                        </td>
+                        <td className='py-3 pr-4 font-mono text-[11px] text-muted-foreground'>
+                          {s.matchedTransactionId
+                            ? `${s.matchedProvider || ''} · ${s.matchedTransactionId}`
+                            : '—'}
+                        </td>
+                        <td className='py-3 text-right'>
+                          <div className='inline-flex items-center gap-1'>
+                            <Button
+                              type='button'
+                              variant='ghost'
+                              size='sm'
+                              onClick={() => copyUrl(s.sessionId, s.checkoutUrl)}
+                            >
+                              {copiedId === s.sessionId ? (
+                                <Check className='h-3.5 w-3.5 text-primary' />
+                              ) : (
+                                <Copy className='h-3.5 w-3.5' />
+                              )}
+                            </Button>
+                            <Button asChild variant='ghost' size='sm'>
+                              <a
+                                href={s.checkoutUrl}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                                aria-label='Open checkout link'
+                              >
+                                <ExternalLink className='h-3.5 w-3.5' />
+                              </a>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

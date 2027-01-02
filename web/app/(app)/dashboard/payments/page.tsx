@@ -208,72 +208,149 @@ export default function PaymentsPage() {
               </p>
             </div>
           ) : (
-            <div className='overflow-x-auto'>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Provider</TableHead>
-                    <TableHead>Transaction ID</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Sender</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Captured</TableHead>
-                    <TableHead className='text-right'>Details</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((tx) => {
-                    const badge = STATUS_BADGE[tx.status] ?? {
-                      label: tx.status,
-                      variant: 'outline' as const,
-                    }
-                    const locked = tx.status === 'QUOTA_LOCKED'
-                    return (
-                      <TableRow key={tx._id} className={locked ? 'opacity-75' : ''}>
-                        <TableCell className='font-medium capitalize'>
-                          {tx.provider}
-                        </TableCell>
-                        <TableCell>
-                          <div className='flex items-center gap-1 font-mono text-xs'>
-                            <span>{locked ? '••••••••' : tx.transactionId}</span>
-                            {!locked && (
-                              <CopyButton
-                                value={tx.transactionId}
-                                label='Transaction ID'
-                                className='h-6 w-6'
-                              />
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className='tabular-nums'>
-                          {locked
-                            ? 'Locked'
-                            : tx.amount !== null && tx.amount !== undefined
-                              ? `${tx.currency} ${tx.amount.toLocaleString()}`
-                              : '—'}
-                        </TableCell>
-                        <TableCell>{tx.senderName || '—'}</TableCell>
-                        <TableCell>
-                          <Badge variant={badge.variant}>{badge.label}</Badge>
-                        </TableCell>
-                        <TableCell className='text-xs text-muted-foreground'>
-                          {new Date(tx.postedAt).toLocaleString()}
-                        </TableCell>
-                        <TableCell className='text-right'>
+            <>
+              {/* Mobile list view (<768px) */}
+              <div className='divide-y divide-border md:hidden'>
+                {items.map((tx) => {
+                  const badge = STATUS_BADGE[tx.status] ?? {
+                    label: tx.status,
+                    variant: 'outline' as const,
+                  }
+                  const locked = tx.status === 'QUOTA_LOCKED'
+                  const amountLabel = locked
+                    ? 'Locked'
+                    : tx.amount !== null && tx.amount !== undefined
+                      ? `${tx.currency} ${tx.amount.toLocaleString()}`
+                      : '—'
+                  return (
+                    <div
+                      key={tx._id}
+                      onClick={() => setSelected(tx)}
+                      className={`cursor-pointer space-y-1.5 px-4 py-3.5 transition-colors active:bg-muted/60 ${locked ? 'opacity-75' : ''}`}
+                    >
+                      <div className='flex items-center justify-between gap-2'>
+                        <div className='flex min-w-0 items-center gap-2'>
+                          <span className='truncate text-sm font-medium capitalize text-foreground'>
+                            {tx.provider}
+                          </span>
+                          <Badge variant={badge.variant} className='text-[10px]'>
+                            {badge.label}
+                          </Badge>
+                        </div>
+                        <span className='shrink-0 text-sm font-semibold tabular-nums text-foreground'>
+                          {amountLabel}
+                        </span>
+                      </div>
+
+                      <div className='flex items-center justify-between gap-2 text-xs text-muted-foreground'>
+                        <div className='flex min-w-0 items-center gap-1.5 truncate'>
+                          <span className='truncate font-mono'>
+                            {locked ? '••••••••' : tx.transactionId}
+                          </span>
+                          {tx.senderName ? (
+                            <>
+                              <span>·</span>
+                              <span className='truncate'>{tx.senderName}</span>
+                            </>
+                          ) : null}
+                        </div>
+                        <div
+                          className='flex shrink-0 items-center gap-1'
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {!locked && (
+                            <CopyButton
+                              value={tx.transactionId}
+                              label='Transaction ID'
+                              className='h-7 w-7'
+                            />
+                          )}
                           <Button
                             variant='ghost'
                             size='sm'
+                            className='h-7 px-2 text-xs'
                             onClick={() => setSelected(tx)}
                           >
-                            {locked ? 'Unlock' : 'Inspect'}
+                            {locked ? 'Unlock' : 'View'}
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Desktop table view (>=768px) */}
+              <div className='hidden overflow-x-auto md:block'>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Provider</TableHead>
+                      <TableHead>Transaction ID</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Sender</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Captured</TableHead>
+                      <TableHead className='text-right'>Details</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((tx) => {
+                      const badge = STATUS_BADGE[tx.status] ?? {
+                        label: tx.status,
+                        variant: 'outline' as const,
+                      }
+                      const locked = tx.status === 'QUOTA_LOCKED'
+                      return (
+                        <TableRow
+                          key={tx._id}
+                          className={locked ? 'opacity-75' : ''}
+                        >
+                          <TableCell className='font-medium capitalize'>
+                            {tx.provider}
+                          </TableCell>
+                          <TableCell>
+                            <div className='flex items-center gap-1 font-mono text-xs'>
+                              <span>{locked ? '••••••••' : tx.transactionId}</span>
+                              {!locked && (
+                                <CopyButton
+                                  value={tx.transactionId}
+                                  label='Transaction ID'
+                                  className='h-6 w-6'
+                                />
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className='font-medium tabular-nums'>
+                            {locked
+                              ? 'Locked'
+                              : tx.amount !== null && tx.amount !== undefined
+                                ? `${tx.currency} ${tx.amount.toLocaleString()}`
+                                : '—'}
+                          </TableCell>
+                          <TableCell>{tx.senderName || '—'}</TableCell>
+                          <TableCell>
+                            <Badge variant={badge.variant}>{badge.label}</Badge>
+                          </TableCell>
+                          <TableCell className='text-xs text-muted-foreground'>
+                            {new Date(tx.postedAt).toLocaleString()}
+                          </TableCell>
+                          <TableCell className='text-right'>
+                            <Button
+                              variant='ghost'
+                              size='sm'
+                              onClick={() => setSelected(tx)}
+                            >
+                              {locked ? 'Unlock' : 'Inspect'}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
 
           {totalPages > 1 && (

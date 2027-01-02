@@ -108,7 +108,7 @@ export function DuckPayCheckoutView({
   const [selectedProvider, setSelectedProvider] = useState<string>(
     enabledWallets[0]?.provider ?? '',
   )
-  const [mobileStep, setMobileStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState<1 | 2>(1)
   const [txId, setTxId] = useState('')
   const [senderName, setSenderName] = useState('')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
@@ -281,7 +281,12 @@ export function DuckPayCheckoutView({
         <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
           Payment method
         </p>
-        <div className='flex flex-wrap gap-2'>
+        <div
+          className={cn(
+            'grid gap-2.5',
+            enabledWallets.length === 1 ? 'grid-cols-1' : 'grid-cols-2',
+          )}
+        >
           {enabledWallets.map((w) => {
             const selected = activeWallet?.provider === w.provider
             return (
@@ -291,24 +296,26 @@ export function DuckPayCheckoutView({
                 aria-pressed={selected}
                 onClick={() => setSelectedProvider(w.provider)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors',
+                  'flex h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-sm font-medium transition-all',
                   selected
-                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-2xs dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800',
+                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800',
                 )}
               >
-                {selected ? <Check className='h-3.5 w-3.5' /> : null}
-                <span>{w.label}</span>
-                <span
-                  className={cn(
-                    'font-mono text-[10px]',
-                    selected
-                      ? 'text-zinc-300 dark:text-zinc-600'
-                      : 'text-zinc-400',
-                  )}
-                >
-                  {w.currency}
+                <span className='inline-flex min-w-0 items-center gap-2'>
+                  <Landmark
+                    className={cn(
+                      'h-4 w-4 shrink-0',
+                      selected
+                        ? 'text-zinc-300 dark:text-zinc-600'
+                        : 'text-zinc-400',
+                    )}
+                  />
+                  <span className='truncate'>{w.label}</span>
                 </span>
+                {selected ? (
+                  <Check className='h-4 w-4 shrink-0' />
+                ) : null}
               </button>
             )
           })}
@@ -466,10 +473,10 @@ export function DuckPayCheckoutView({
       <div className='min-h-screen bg-zinc-50/70 px-4 pb-10 pt-5 dark:bg-background md:hidden'>
         {/* Step Indicator Header */}
         <div className='mb-5 flex items-center justify-between'>
-          {mobileStep === 2 ? (
+          {step === 2 ? (
             <button
               type='button'
-              onClick={() => setMobileStep(1)}
+              onClick={() => setStep(1)}
               disabled={verifying}
               className='inline-flex items-center gap-1.5 rounded-lg py-1 pr-2 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
             >
@@ -487,7 +494,7 @@ export function DuckPayCheckoutView({
             <span
               className={cn(
                 'h-1.5 w-6 rounded-full transition-colors',
-                mobileStep === 1
+                step === 1
                   ? 'bg-zinc-900 dark:bg-zinc-100'
                   : 'bg-zinc-300 dark:bg-zinc-700',
               )}
@@ -495,7 +502,7 @@ export function DuckPayCheckoutView({
             <span
               className={cn(
                 'h-1.5 w-6 rounded-full transition-colors',
-                mobileStep === 2
+                step === 2
                   ? 'bg-zinc-900 dark:bg-zinc-100'
                   : 'bg-zinc-300 dark:bg-zinc-700',
               )}
@@ -512,7 +519,7 @@ export function DuckPayCheckoutView({
               Ask the store to enable a wallet in Settings → Wallets.
             </p>
           </div>
-        ) : mobileStep === 1 ? (
+        ) : step === 1 ? (
           /* MOBILE STEP 1: Review Amount & Transfer Details */
           <div className='space-y-4'>
             {/* Mercury-style Centered Merchant & Amount Hero */}
@@ -544,7 +551,7 @@ export function DuckPayCheckoutView({
 
             <button
               type='button'
-              onClick={() => setMobileStep(2)}
+              onClick={() => setStep(2)}
               className='inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-zinc-800 active:scale-[0.99] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200'
             >
               I&apos;ve sent the payment
@@ -664,7 +671,7 @@ export function DuckPayCheckoutView({
           </div>
         </aside>
 
-        {/* Right Half: Transfer Details + Verification Form */}
+        {/* Right Half: Same 2-step flow as mobile */}
         <div className='flex flex-col bg-white px-10 py-14 lg:px-16 dark:bg-zinc-950'>
           <div className='mr-auto w-full max-w-md space-y-6'>
             {enabledWallets.length === 0 ? (
@@ -678,14 +685,71 @@ export function DuckPayCheckoutView({
               </div>
             ) : (
               <>
-                {walletSelector}
-                {recipientCard}
-                <div className='space-y-3 border-t border-zinc-100 pt-5 dark:border-zinc-800'>
-                  <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
-                    Confirm your transfer
-                  </p>
-                  {verifyFormFields}
+                {/* Desktop Step Header */}
+                <div className='flex items-center justify-between'>
+                  {step === 2 ? (
+                    <button
+                      type='button'
+                      onClick={() => setStep(1)}
+                      disabled={verifying}
+                      className='inline-flex items-center gap-1.5 rounded-lg py-1 pr-2 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    >
+                      <ArrowLeft className='h-4 w-4' />
+                      Back to payment details
+                    </button>
+                  ) : (
+                    <span className='text-xs font-medium text-zinc-500'>
+                      Step 1 of 2 · Send transfer
+                    </span>
+                  )}
+
+                  <div className='flex items-center gap-1.5'>
+                    <span
+                      className={cn(
+                        'h-1.5 w-6 rounded-full transition-colors',
+                        step === 1
+                          ? 'bg-zinc-900 dark:bg-zinc-100'
+                          : 'bg-zinc-300 dark:bg-zinc-700',
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        'h-1.5 w-6 rounded-full transition-colors',
+                        step === 2
+                          ? 'bg-zinc-900 dark:bg-zinc-100'
+                          : 'bg-zinc-300 dark:bg-zinc-700',
+                      )}
+                    />
+                  </div>
                 </div>
+
+                {step === 1 ? (
+                  <div className='space-y-5'>
+                    {walletSelector}
+                    {recipientCard}
+                    <button
+                      type='button'
+                      onClick={() => setStep(2)}
+                      className='inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-zinc-800 active:scale-[0.99] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200'
+                    >
+                      I&apos;ve sent the payment
+                      <ArrowRight className='h-4 w-4' />
+                    </button>
+                  </div>
+                ) : (
+                  <div className='space-y-5'>
+                    <div>
+                      <h2 className='text-base font-semibold text-zinc-950 dark:text-zinc-50'>
+                        Confirm your transfer
+                      </h2>
+                      <p className='mt-0.5 text-xs text-zinc-500'>
+                        Enter the Transaction ID from your {activeWallet?.label}{' '}
+                        receipt.
+                      </p>
+                    </div>
+                    {verifyFormFields}
+                  </div>
+                )}
               </>
             )}
           </div>

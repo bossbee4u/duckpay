@@ -700,82 +700,160 @@ export default function AdminParserRulesPanel({
           </div>
         </CardHeader>
         <CardContent className='p-0'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Wallet / Bank</TableHead>
-                <TableHead>Region</TableHead>
-                <TableHead>Currency</TableHead>
-                <TableHead>Android Package</TableHead>
-                <TableHead>Enabled</TableHead>
-                <TableHead className='text-right'>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredRules.map((rule) => (
-                <TableRow key={rule.provider}>
-                  <TableCell className='font-medium'>
-                    {rule.displayName}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant='outline' className='gap-1 text-xs'>
+          {/* Mobile list view (<768px) */}
+          <div className='divide-y divide-border md:hidden'>
+            {filteredRules.map((rule) => (
+              <div
+                key={rule.provider}
+                className='space-y-2 px-4 py-3.5'
+              >
+                <div className='flex items-center justify-between gap-2'>
+                  <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                    <span className='truncate text-sm font-medium text-foreground'>
+                      {rule.displayName}
+                    </span>
+                    <Badge variant='outline' className='gap-1 text-[10px]'>
                       {(rule.region || 'PK') === 'INTL' && (
-                        <Globe className='h-3 w-3' />
+                        <Globe className='h-2.5 w-2.5' />
                       )}
                       {rule.region || 'PK'}
                     </Badge>
-                  </TableCell>
-                  <TableCell className='font-mono text-xs'>
-                    {rule.defaultCurrency || 'PKR'}
-                  </TableCell>
-                  <TableCell className='font-mono text-xs'>
+                    <Badge
+                      variant='secondary'
+                      className='font-mono text-[10px] font-normal'
+                    >
+                      {rule.defaultCurrency || 'PKR'}
+                    </Badge>
+                  </div>
+                  <Switch
+                    checked={rule.enabled}
+                    onCheckedChange={(checked) =>
+                      upsertRule.mutate({ ...rule, enabled: checked })
+                    }
+                    aria-label={`Toggle ${rule.displayName}`}
+                  />
+                </div>
+                <div className='flex items-center justify-between gap-2'>
+                  <p className='min-w-0 truncate font-mono text-[11px] text-muted-foreground'>
                     {rule.packageName}
                     {(rule.packageNames?.length ?? 0) > 1 && (
-                      <span className='ml-1.5 text-muted-foreground'>
+                      <span className='ml-1'>
                         +{(rule.packageNames?.length ?? 1) - 1}
                       </span>
                     )}
-                  </TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={rule.enabled}
-                      onCheckedChange={(checked) =>
-                        upsertRule.mutate({ ...rule, enabled: checked })
+                  </p>
+                  <div className='flex shrink-0 items-center gap-1'>
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                      className='h-8 w-8'
+                      aria-label={`Edit ${rule.displayName}`}
+                      onClick={() => openEditRule(rule)}
+                    >
+                      <Pencil className='h-3.5 w-3.5' />
+                    </Button>
+                    <Button
+                      variant='ghost'
+                      size='icon'
+                      className='h-8 w-8'
+                      aria-label={`Delete ${rule.displayName}`}
+                      onClick={() =>
+                        deleteRule.mutate(rule.provider, {
+                          onSuccess: () =>
+                            toast({
+                              title: 'Rule deleted',
+                              description: `${rule.displayName} removed.`,
+                            }),
+                        })
                       }
-                    />
-                  </TableCell>
-                  <TableCell className='text-right'>
-                    <div className='flex justify-end gap-1'>
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        aria-label={`Edit ${rule.displayName}`}
-                        onClick={() => openEditRule(rule)}
-                      >
-                        <Pencil className='h-4 w-4' />
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        aria-label={`Delete ${rule.displayName}`}
-                        onClick={() =>
-                          deleteRule.mutate(rule.provider, {
-                            onSuccess: () =>
-                              toast({
-                                title: 'Rule deleted',
-                                description: `${rule.displayName} removed.`,
-                              }),
-                          })
-                        }
-                      >
-                        <Trash2 className='h-4 w-4 text-muted-foreground' />
-                      </Button>
-                    </div>
-                  </TableCell>
+                    >
+                      <Trash2 className='h-3.5 w-3.5 text-muted-foreground' />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop table view (>=768px) */}
+          <div className='hidden overflow-x-auto md:block'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Wallet / Bank</TableHead>
+                  <TableHead>Region</TableHead>
+                  <TableHead>Currency</TableHead>
+                  <TableHead>Android Package</TableHead>
+                  <TableHead>Enabled</TableHead>
+                  <TableHead className='text-right'>Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredRules.map((rule) => (
+                  <TableRow key={rule.provider}>
+                    <TableCell className='font-medium'>
+                      {rule.displayName}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant='outline' className='gap-1 text-xs'>
+                        {(rule.region || 'PK') === 'INTL' && (
+                          <Globe className='h-3 w-3' />
+                        )}
+                        {rule.region || 'PK'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className='font-mono text-xs'>
+                      {rule.defaultCurrency || 'PKR'}
+                    </TableCell>
+                    <TableCell className='font-mono text-xs'>
+                      {rule.packageName}
+                      {(rule.packageNames?.length ?? 0) > 1 && (
+                        <span className='ml-1.5 text-muted-foreground'>
+                          +{(rule.packageNames?.length ?? 1) - 1}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Switch
+                        checked={rule.enabled}
+                        onCheckedChange={(checked) =>
+                          upsertRule.mutate({ ...rule, enabled: checked })
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      <div className='flex justify-end gap-1'>
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          aria-label={`Edit ${rule.displayName}`}
+                          onClick={() => openEditRule(rule)}
+                        >
+                          <Pencil className='h-4 w-4' />
+                        </Button>
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          aria-label={`Delete ${rule.displayName}`}
+                          onClick={() =>
+                            deleteRule.mutate(rule.provider, {
+                              onSuccess: () =>
+                                toast({
+                                  title: 'Rule deleted',
+                                  description: `${rule.displayName} removed.`,
+                                }),
+                            })
+                          }
+                        >
+                          <Trash2 className='h-4 w-4 text-muted-foreground' />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>
