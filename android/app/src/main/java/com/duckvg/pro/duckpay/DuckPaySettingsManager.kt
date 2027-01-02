@@ -153,7 +153,7 @@ class DuckPaySettingsManager(context: Context) {
         private const val KEY_ALIAS = "duckpay_aes256_gcm_key"
         private const val AES_GCM = "AES/GCM/NoPadding"
 
-        private const val DEFAULT_API_BASE_URL = "https://duckpay-t6ue.onrender.com/api/v1"
+        private const val DEFAULT_API_BASE_URL = "https://api.duckvg.pro/api/v1"
 
         private const val KEY_FORWARDING_ENABLED = "forwarding_enabled"
         private const val KEY_CLOUD_SYNC_ENABLED = "cloud_sync_enabled"
