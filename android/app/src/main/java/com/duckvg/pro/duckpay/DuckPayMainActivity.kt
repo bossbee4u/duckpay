@@ -170,8 +170,10 @@ class DuckPayMainActivity : ComponentActivity() {
                 var forcedUpdateError by remember { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(resumeTick) {
-                    val info = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
-                    forcedUpdate = if (info?.forceUpdate == true) info else null
+                    if (!isPlayStoreBuild()) {
+                        val info = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+                        forcedUpdate = if (info?.forceUpdate == true) info else null
+                    }
                 }
 
                 if (!isLinked) {
@@ -275,19 +277,24 @@ private fun isPostNotificationsGranted(context: Context): Boolean {
     ) == PackageManager.PERMISSION_GRANTED
 }
 
+private fun isPlayStoreBuild(): Boolean =
+    BuildConfig.FLAVOR.contains("store", ignoreCase = true)
+
 private fun requestIgnoreBatteryOptimizations(context: Context) {
+    // Google Play Policy: avoid REQUEST_IGNORE_BATTERY_OPTIMIZATIONS direct prompt;
+    // guide users to standard Android battery optimization settings instead.
     try {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-            data = Uri.parse("package:${context.packageName}")
+        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
     } catch (_: Exception) {
         try {
-            val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+            val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(fallback)
+            context.startActivity(appDetails)
         } catch (_: Exception) {
             OemAutostartHelper.openVendorSettings(context)
         }
@@ -429,6 +436,36 @@ private fun DuckPayLoginScreen(
                 settings = settings,
                 onLinked = onLinked,
             )
+            Spacer(modifier = Modifier.height(20.dp))
+            val context = LocalContext.current
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.PRIVACY_POLICY_URL) },
+                ) {
+                    Text(
+                        text = "Privacy Policy",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = "·",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.TERMS_OF_SERVICE_URL) },
+                ) {
+                    Text(
+                        text = "Terms of Service",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
@@ -571,6 +608,7 @@ private fun DuckPayHomeScreen(
 
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateError by remember { mutableStateOf<String?>(null) }
+    var showNotifDisclosure by remember { mutableStateOf(false) }
 
     val sentCount = remember(logs) {
         logs.count {
@@ -580,7 +618,19 @@ private fun DuckPayHomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        updateInfo = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+        if (!isPlayStoreBuild()) {
+            updateInfo = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+        }
+    }
+
+    if (showNotifDisclosure) {
+        NotificationAccessDisclosureDialog(
+            onDismiss = { showNotifDisclosure = false },
+            onAgreeAndContinue = {
+                showNotifDisclosure = false
+                OemAutostartHelper.openNotificationListenerSettings(context)
+            },
+        )
     }
 
     val isOnline = forwardingEnabled && hasNotifAccess
@@ -773,7 +823,7 @@ private fun DuckPayHomeScreen(
                             )
                         }
                         Button(
-                            onClick = { OemAutostartHelper.openNotificationListenerSettings(context) },
+                            onClick = { showNotifDisclosure = true },
                             shape = RoundedCornerShape(999.dp),
                         ) {
                             Text("Enable Notification Access")
@@ -1043,11 +1093,27 @@ private fun DuckPaySettingsScreen(
     var updateCheckResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
     var updateOpenError by remember { mutableStateOf<String?>(null) }
     var showUnlinkDialog by remember { mutableStateOf(false) }
+    var showNotifDisclosure by remember { mutableStateOf(false) }
+    var showDataPolicyDialog by remember { mutableStateOf(false) }
 
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) {
         localTick += 1
+    }
+
+    if (showNotifDisclosure) {
+        NotificationAccessDisclosureDialog(
+            onDismiss = { showNotifDisclosure = false },
+            onAgreeAndContinue = {
+                showNotifDisclosure = false
+                OemAutostartHelper.openNotificationListenerSettings(context)
+            },
+        )
+    }
+
+    if (showDataPolicyDialog) {
+        DataSafetyPolicyDialog(onDismiss = { showDataPolicyDialog = false })
     }
 
     if (showUnlinkDialog) {
@@ -1239,7 +1305,13 @@ private fun DuckPaySettingsScreen(
                             title = "Notification Access",
                             subtitle = "Reads payment alerts",
                             granted = notifAccess,
-                            onClick = { OemAutostartHelper.openNotificationListenerSettings(context) },
+                            onClick = {
+                                if (notifAccess) {
+                                    OemAutostartHelper.openNotificationListenerSettings(context)
+                                } else {
+                                    showNotifDisclosure = true
+                                }
+                            },
                         )
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 52.dp, end = 14.dp),
@@ -1280,113 +1352,155 @@ private fun DuckPaySettingsScreen(
             }
         }
 
-        item(key = "section_updates") {
+        if (!isPlayStoreBuild()) {
+            item(key = "section_updates") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsSectionHeader("APP UPDATES")
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Check for Updates",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = when (val res = updateCheckResult) {
+                                            is UpdateCheckResult.Available -> "v${res.info.versionName} available"
+                                            is UpdateCheckResult.UpToDate -> "Up to date · v${res.currentVersionName}"
+                                            is UpdateCheckResult.Failed -> res.message
+                                            null -> "Installed: v${BuildConfig.VERSION_NAME}"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = when (updateCheckResult) {
+                                            is UpdateCheckResult.Available -> MaterialTheme.colorScheme.primary
+                                            is UpdateCheckResult.UpToDate -> StatusColors.onSuccessContainer
+                                            is UpdateCheckResult.Failed -> MaterialTheme.colorScheme.error
+                                            null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+
+                                val availableInfo = (updateCheckResult as? UpdateCheckResult.Available)?.info
+                                if (availableInfo != null) {
+                                    Button(
+                                        onClick = {
+                                            updateOpenError = null
+                                            val opened = DuckPayUpdater.openUpdateUrl(context, availableInfo.apkUrl)
+                                            if (!opened) {
+                                                updateOpenError = "Could not open download link."
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "Update",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        enabled = !checkingUpdate,
+                                        onClick = {
+                                            checkingUpdate = true
+                                            updateOpenError = null
+                                            scope.launch {
+                                                updateCheckResult = DuckPayUpdater.checkForUpdateDetailed(settings.apiBaseUrl)
+                                                checkingUpdate = false
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (checkingUpdate) "Checking..." else "Check",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            }
+
+                            val availableInfo = (updateCheckResult as? UpdateCheckResult.Available)?.info
+                            if (availableInfo != null && availableInfo.releaseNotes.isNotBlank()) {
+                                Text(
+                                    text = availableInfo.releaseNotes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            updateOpenError?.let { err ->
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "section_legal") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsSectionHeader("APP UPDATES")
+                SettingsSectionHeader("PRIVACY & LEGAL")
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Check for Updates",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = when (val res = updateCheckResult) {
-                                        is UpdateCheckResult.Available -> "v${res.info.versionName} available"
-                                        is UpdateCheckResult.UpToDate -> "Up to date · v${res.currentVersionName}"
-                                        is UpdateCheckResult.Failed -> res.message
-                                        null -> "Installed: v${BuildConfig.VERSION_NAME}"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = when (updateCheckResult) {
-                                        is UpdateCheckResult.Available -> MaterialTheme.colorScheme.primary
-                                        is UpdateCheckResult.UpToDate -> StatusColors.onSuccessContainer
-                                        is UpdateCheckResult.Failed -> MaterialTheme.colorScheme.error
-                                        null -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-
-                            val availableInfo = (updateCheckResult as? UpdateCheckResult.Available)?.info
-                            if (availableInfo != null) {
-                                Button(
-                                    onClick = {
-                                        updateOpenError = null
-                                        val opened = DuckPayUpdater.openUpdateUrl(context, availableInfo.apkUrl)
-                                        if (!opened) {
-                                            updateOpenError = "Could not open download link."
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(999.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                ) {
-                                    Text(
-                                        text = "Update",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            } else {
-                                OutlinedButton(
-                                    enabled = !checkingUpdate,
-                                    onClick = {
-                                        checkingUpdate = true
-                                        updateOpenError = null
-                                        scope.launch {
-                                            updateCheckResult = DuckPayUpdater.checkForUpdateDetailed(settings.apiBaseUrl)
-                                            checkingUpdate = false
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                ) {
-                                    Text(
-                                        text = if (checkingUpdate) "Checking..." else "Check",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                        }
-
-                        val availableInfo = (updateCheckResult as? UpdateCheckResult.Available)?.info
-                        if (availableInfo != null && availableInfo.releaseNotes.isNotBlank()) {
-                            Text(
-                                text = availableInfo.releaseNotes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        updateOpenError?.let { err ->
-                            Text(
-                                text = err,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingsLinkRow(
+                            title = "Data & Permissions Policy",
+                            subtitle = "What DuckVG reads, blocks, and encrypts",
+                            onClick = { showDataPolicyDialog = true },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        )
+                        SettingsLinkRow(
+                            title = "Privacy Policy",
+                            subtitle = "duckvg.pro/privacy-policy",
+                            onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.PRIVACY_POLICY_URL) },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        )
+                        SettingsLinkRow(
+                            title = "Terms of Service",
+                            subtitle = "duckvg.pro/terms-of-service",
+                            onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.TERMS_OF_SERVICE_URL) },
+                        )
                     }
                 }
             }
@@ -1421,6 +1535,42 @@ private fun DuckPaySettingsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsLinkRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

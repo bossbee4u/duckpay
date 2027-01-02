@@ -13,6 +13,7 @@ const ACCOUNT_ROUTES = new Set([
   'GET /billing/current-subscription',
   'POST /payments/ingest',
   'POST /payments/heartbeat',
+  'POST /payments/test-ping',
   'GET /payments/parser-rules',
 ])
 
