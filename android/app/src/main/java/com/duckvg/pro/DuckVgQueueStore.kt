@@ -2,7 +2,6 @@ package com.duckvg.pro
 
 import android.content.Context
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,6 +18,7 @@ data class PendingPaymentItem(
     val postedAtMillis: Long,
     val clientStatus: String,
     val attempts: Int = 0,
+    val currency: String = "PKR",
 ) {
     fun toParsedPayment(): ParsedPayment = ParsedPayment(
         provider = provider,
@@ -27,17 +27,23 @@ data class PendingPaymentItem(
         senderName = senderName,
         status = runCatching { ParseStatus.valueOf(clientStatus) }.getOrDefault(ParseStatus.NEEDS_CLOUD_PARSE),
         txDocId = txDocId,
+        currency = currency,
     )
 }
 
 /**
- * Crash-safe persistent FIFO queue for incoming payment notifications.
+ * Crash-safe persistent FIFO queue for incoming payment notifications,
+ * plus atomic disk cache for remote parser rules.
  * Handles bulk bursts and offline periods without ever skipping a transaction.
  */
 object DuckVgQueueStore {
 
     private const val FILE_NAME = "duckvg_pending_queue.json"
+    private const val RULES_CACHE_FILE = "duckvg_cached_rules.json"
+    private const val MAX_ATTEMPTS = 15
+
     private val fileLock = Any()
+    private val rulesLock = Any()
     private val flushMutex = Mutex()
 
     fun enqueue(context: Context, item: PendingPaymentItem) {
@@ -60,18 +66,27 @@ object DuckVgQueueStore {
         }
     }
 
-    fun incrementAttempt(context: Context, txDocId: String) {
+    fun incrementAttempt(context: Context, txDocId: String): Int {
         synchronized(fileLock) {
+            var updatedAttempts = 0
             val next = readAllLocked(context).map {
-                if (it.txDocId == txDocId) it.copy(attempts = it.attempts + 1) else it
+                if (it.txDocId == txDocId) {
+                    updatedAttempts = it.attempts + 1
+                    it.copy(attempts = updatedAttempts)
+                } else {
+                    it
+                }
             }
             writeAllLocked(context, next)
+            return updatedAttempts
         }
     }
 
     /**
      * Flushes all queued payments sequentially in FIFO order.
      * Protected by a Mutex so bulk bursts never race or drop items.
+     * Permanent 4xx failures or items exceeding MAX_ATTEMPTS are quarantined
+     * so they never block newer payments behind them.
      */
     suspend fun flushQueue(
         context: Context,
@@ -98,11 +113,21 @@ object DuckVgQueueStore {
                         remove(context, item.txDocId)
                         logStore.updateBadge(item.txDocId, "Sent")
                         progressed = true
+                    } else if (outcome.permanentFailure) {
+                        remove(context, item.txDocId)
+                        logStore.updateBadge(item.txDocId, "Failed")
+                        progressed = true
                     } else {
-                        incrementAttempt(context, item.txDocId)
-                        logStore.updateBadge(item.txDocId, "Waiting")
-                        // Stop the current pass if server/network is unreachable; retry on next trigger.
-                        return
+                        val nextAttempts = incrementAttempt(context, item.txDocId)
+                        if (nextAttempts >= MAX_ATTEMPTS) {
+                            remove(context, item.txDocId)
+                            logStore.updateBadge(item.txDocId, "Failed")
+                            progressed = true
+                        } else {
+                            logStore.updateBadge(item.txDocId, "Waiting")
+                            // Network or server temporarily unavailable; retry on next trigger/reconnect.
+                            return
+                        }
                     }
                 }
                 if (!progressed) break
@@ -110,6 +135,71 @@ object DuckVgQueueStore {
         } finally {
             flushMutex.unlock()
         }
+    }
+
+    // --- Atomic Remote Parser Rules Cache ---
+
+    fun saveCachedRules(context: Context, rules: List<ParserRule>) {
+        synchronized(rulesLock) {
+            val arr = JSONArray()
+            rules.forEach { r ->
+                arr.put(
+                    JSONObject().apply {
+                        put("provider", r.provider)
+                        put("displayName", r.displayName)
+                        put("packageName", r.packageName)
+                        put("enabled", r.enabled)
+                        put("priority", r.priority)
+                        put("defaultCurrency", r.defaultCurrency)
+                        put("packageNames", JSONArray(r.packageNames))
+                        put("amountPatterns", JSONArray(r.amountPatterns))
+                        put("currencyPatterns", JSONArray(r.currencyPatterns))
+                        put("txIdPatterns", JSONArray(r.txIdPatterns))
+                        put("senderPatterns", JSONArray(r.senderPatterns))
+                        put("incomingPatterns", JSONArray(r.incomingPatterns))
+                        put("ignorePatterns", JSONArray(r.ignorePatterns))
+                    }
+                )
+            }
+            atomicWriteText(File(context.filesDir, RULES_CACHE_FILE), arr.toString())
+        }
+    }
+
+    fun loadCachedRules(context: Context): List<ParserRule>? = synchronized(rulesLock) {
+        val file = File(context.filesDir, RULES_CACHE_FILE)
+        if (!file.exists()) return null
+        runCatching {
+            val arr = JSONArray(file.readText(Charsets.UTF_8))
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        ParserRule(
+                            provider = o.getString("provider"),
+                            displayName = o.optString("displayName", o.getString("provider")),
+                            packageName = o.getString("packageName"),
+                            amountPatterns = o.optJSONArray("amountPatterns").toStrList(),
+                            txIdPatterns = o.optJSONArray("txIdPatterns").toStrList(),
+                            senderPatterns = o.optJSONArray("senderPatterns").toStrList(),
+                            enabled = o.optBoolean("enabled", true),
+                            priority = o.optInt("priority", 50),
+                            packageNames = o.optJSONArray("packageNames").toStrList(),
+                            defaultCurrency = o.optString("defaultCurrency", "PKR").ifBlank { "PKR" },
+                            currencyPatterns = o.optJSONArray("currencyPatterns").toStrList(),
+                            incomingPatterns = o.optJSONArray("incomingPatterns").toStrList(),
+                            ignorePatterns = o.optJSONArray("ignorePatterns").toStrList(),
+                        )
+                    )
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun JSONArray?.toStrList(): List<String> {
+        if (this == null) return emptyList()
+        return buildList {
+            for (i in 0 until length()) add(optString(i))
+        }.filter { it.isNotBlank() }
     }
 
     private fun readAllLocked(context: Context): List<PendingPaymentItem> {
@@ -133,6 +223,7 @@ object DuckVgQueueStore {
                             postedAtMillis = o.getLong("postedAtMillis"),
                             clientStatus = o.optString("clientStatus", ParseStatus.NEEDS_CLOUD_PARSE.name),
                             attempts = o.optInt("attempts", 0),
+                            currency = o.optString("currency", "PKR").ifBlank { "PKR" },
                         )
                     )
                 }
@@ -156,12 +247,21 @@ object DuckVgQueueStore {
                     put("postedAtMillis", item.postedAtMillis)
                     put("clientStatus", item.clientStatus)
                     put("attempts", item.attempts)
+                    put("currency", item.currency)
                 }
             )
         }
-        val target = File(context.filesDir, FILE_NAME)
-        val tmp = File(context.filesDir, "$FILE_NAME.tmp")
-        tmp.writeText(arr.toString(), Charsets.UTF_8)
-        tmp.renameTo(target)
+        atomicWriteText(File(context.filesDir, FILE_NAME), arr.toString())
+    }
+
+    private fun atomicWriteText(target: File, content: String) {
+        runCatching {
+            val tmp = File(target.parentFile, "${target.name}.tmp")
+            tmp.writeText(content, Charsets.UTF_8)
+            if (!tmp.renameTo(target)) {
+                target.writeText(content, Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
     }
 }

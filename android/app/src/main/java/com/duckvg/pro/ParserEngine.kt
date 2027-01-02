@@ -2,6 +2,7 @@ package com.duckvg.pro
 
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToLong
 
 enum class ParseStatus {
@@ -271,19 +272,44 @@ object ParserEngine {
         return "RAW_$hex"
     }
 
-    private fun safeContains(pattern: String, input: String): Boolean {
-        if (pattern.isBlank() || pattern.length > 300) return false
+    fun findMatchingRule(packageName: String, rules: List<ParserRule> = DEFAULT_RULES): ParserRule? {
+        val normalizedPkg = packageName.trim().lowercase(Locale.US)
+        return rules
+            .filter { it.enabled }
+            .sortedByDescending { it.priority }
+            .firstOrNull { ruleMatchesPackage(it, normalizedPkg) }
+    }
+
+    private const val MAX_REGEX_CACHE_SIZE = 512
+    private val regexCache = ConcurrentHashMap<String, Regex>()
+
+    private fun cachedRegex(pattern: String): Regex? {
+        if (pattern.isBlank() || pattern.length > 300) return null
+        regexCache[pattern]?.let { return it }
         return try {
-            Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(input)
+            val compiled = Regex(pattern, RegexOption.IGNORE_CASE)
+            if (regexCache.size < MAX_REGEX_CACHE_SIZE) {
+                regexCache.putIfAbsent(pattern, compiled)
+            }
+            compiled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun safeContains(pattern: String, input: String): Boolean {
+        val regex = cachedRegex(pattern) ?: return false
+        return try {
+            regex.containsMatchIn(input)
         } catch (_: Exception) {
             false
         }
     }
 
     private fun safeMatch(pattern: String, input: String): String? {
-        if (pattern.isBlank() || pattern.length > 300) return null
+        val regex = cachedRegex(pattern) ?: return null
         return try {
-            Regex(pattern, RegexOption.IGNORE_CASE).find(input)?.groupValues?.getOrNull(1)?.trim()
+            regex.find(input)?.groupValues?.getOrNull(1)?.trim()
         } catch (_: Exception) {
             null
         }

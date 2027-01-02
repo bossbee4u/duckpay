@@ -13,21 +13,24 @@ data class ForwardOutcome(
     val directOk: Boolean,
     val badge: String,
     val detail: String,
+    val permanentFailure: Boolean = false,
+)
+
+private data class PostResult(
+    val ok: Boolean,
+    val permanentFailure: Boolean = false,
 )
 
 /**
  * Dual-mode forwarder for captured payment notifications:
  * 1) Cloud Sync -> POST {apiBaseUrl}/payments/ingest with scoped dp_dev_* key
  * 2) Optional Direct Webhook -> HTTPS POST to merchant URL with Bearer token
+ *
+ * Uses a shared singleton OkHttpClient for HTTP/2 & TLS connection reuse.
  */
 class DuckVgForwarderClient(
     private val settings: DuckVgSettingsManager,
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build(),
+    private val client: OkHttpClient = SHARED_CLIENT,
 ) {
 
     fun forward(
@@ -45,6 +48,7 @@ class DuckVgForwarderClient(
             put("title", title.take(300))
             put("text", text.take(2000))
             if (parsed.amount != null) put("amount", parsed.amount)
+            put("currency", parsed.currency)
             put("transactionId", parsed.transactionId)
             if (!parsed.senderName.isNullOrBlank()) put("senderName", parsed.senderName)
             put("postedAt", postedIso)
@@ -53,16 +57,20 @@ class DuckVgForwarderClient(
 
         var cloudOk = false
         var directOk = false
+        var cloudPermanentFail = false
+        var directPermanentFail = false
         val notes = mutableListOf<String>()
 
         val deviceKey = settings.getDeviceKey()
         if (settings.cloudSyncEnabled && deviceKey.isNotBlank()) {
             val url = "${settings.apiBaseUrl.trimEnd('/')}/payments/ingest"
-            cloudOk = postWithRetry(
+            val res = postWithRetry(
                 url = url,
                 jsonBody = payload,
                 headers = mapOf("x-api-key" to deviceKey),
             )
+            cloudOk = res.ok
+            cloudPermanentFail = res.permanentFailure
             notes.add(if (cloudOk) "Cloud OK" else "Cloud Failed")
         }
 
@@ -75,7 +83,9 @@ class DuckVgForwarderClient(
                     put("x-device-token", token)
                 }
             }
-            directOk = postWithRetry(url = webhookUrl, jsonBody = payload, headers = headers)
+            val res = postWithRetry(url = webhookUrl, jsonBody = payload, headers = headers)
+            directOk = res.ok
+            directPermanentFail = res.permanentFailure
             notes.add(if (directOk) "200 OK" else "Direct Failed")
         }
 
@@ -86,12 +96,33 @@ class DuckVgForwarderClient(
             else -> "Failed"
         }
 
+        val permanentFailure = !cloudOk && !directOk && (cloudPermanentFail || directPermanentFail)
+
         return ForwardOutcome(
             cloudOk = cloudOk,
             directOk = directOk,
             badge = badge,
             detail = notes.joinToString(" · ").ifEmpty { "No destination configured" },
+            permanentFailure = permanentFailure,
         )
+    }
+
+    fun sendHeartbeat(batteryLevel: Int?, notificationAccessGranted: Boolean): Boolean {
+        val deviceKey = settings.getDeviceKey()
+        if (deviceKey.isBlank()) return false
+        val url = "${settings.apiBaseUrl.trimEnd('/')}/payments/heartbeat"
+        val payload = JSONObject().apply {
+            put("deviceId", settings.deviceId)
+            if (batteryLevel != null) put("batteryLevel", batteryLevel.coerceIn(0, 100))
+            put("appVersionName", BuildConfig.VERSION_NAME)
+            put("notificationAccessGranted", notificationAccessGranted)
+        }.toString()
+        return postWithRetry(
+            url = url,
+            jsonBody = payload,
+            headers = mapOf("x-api-key" to deviceKey),
+            attempts = 1,
+        ).ok
     }
 
     fun fetchRemoteRules(): List<ParserRule>? {
@@ -102,7 +133,7 @@ class DuckVgForwarderClient(
             val req = Request.Builder()
                 .url(url)
                 .header("x-api-key", deviceKey)
-                .header("User-Agent", "DuckVG/1.0.0 (Android)")
+                .header("User-Agent", USER_AGENT)
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
@@ -147,33 +178,48 @@ class DuckVgForwarderClient(
         jsonBody: String,
         headers: Map<String, String>,
         attempts: Int = 3,
-    ): Boolean {
+    ): PostResult {
         val body = jsonBody.toRequestBody(JSON_MEDIA_TYPE)
+        val backoffsMs = longArrayOf(500L, 1500L, 3500L)
         repeat(attempts) { attempt ->
             try {
                 val builder = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "DuckVG/1.0.0 (Android)")
+                    .header("User-Agent", USER_AGENT)
                     .post(body)
                 headers.forEach { (k, v) -> builder.header(k, v) }
                 client.newCall(builder.build()).execute().use { resp ->
-                    if (resp.isSuccessful) return true
+                    if (resp.isSuccessful) return PostResult(ok = true)
+                    // Do not waste retries on permanent 4xx rejections (except 408 timeout / 429 rate-limit)
+                    val code = resp.code
+                    if (code in 400..499 && code != 408 && code != 429) {
+                        val isPermanentPayloadError = code == 400 || code == 403 || code == 422
+                        return PostResult(ok = false, permanentFailure = isPermanentPayloadError)
+                    }
                 }
             } catch (_: Exception) {
-                // retry below
+                // transient network error; retry below
             }
             if (attempt < attempts - 1) {
                 try {
-                    Thread.sleep(800L)
+                    Thread.sleep(backoffsMs.getOrElse(attempt) { 3500L })
                 } catch (_: InterruptedException) {
-                    return false
+                    return PostResult(ok = false)
                 }
             }
         }
-        return false
+        return PostResult(ok = false)
     }
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val USER_AGENT = "DuckVG/${BuildConfig.VERSION_NAME} (Android)"
+
+        private val SHARED_CLIENT: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
     }
 }
