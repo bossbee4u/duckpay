@@ -276,10 +276,10 @@ export function DuckPayCheckoutView({
   )
 
   const walletSelector =
-    enabledWallets.length > 1 ? (
+    enabledWallets.length > 0 ? (
       <div className='space-y-2'>
         <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
-          Select payment method
+          Payment method
         </p>
         <div className='flex flex-wrap gap-2'>
           {enabledWallets.map((w) => {
@@ -288,16 +288,27 @@ export function DuckPayCheckoutView({
               <button
                 key={w.id || w.provider}
                 type='button'
+                aria-pressed={selected}
                 onClick={() => setSelectedProvider(w.provider)}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors',
                   selected
-                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-2xs dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
                     : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800',
                 )}
               >
                 {selected ? <Check className='h-3.5 w-3.5' /> : null}
-                {w.label}
+                <span>{w.label}</span>
+                <span
+                  className={cn(
+                    'font-mono text-[10px]',
+                    selected
+                      ? 'text-zinc-300 dark:text-zinc-600'
+                      : 'text-zinc-400',
+                  )}
+                >
+                  {w.currency}
+                </span>
               </button>
             )
           })}
@@ -450,9 +461,9 @@ export function DuckPayCheckoutView({
   )
 
   return (
-    <div className='mx-auto w-full md:max-w-4xl'>
+    <div className='w-full'>
       {/* ==================== MOBILE MULTI-STEP VIEW (<768px) ==================== */}
-      <div className='min-h-screen px-4 pb-10 pt-5 md:hidden'>
+      <div className='min-h-screen bg-zinc-50/70 px-4 pb-10 pt-5 dark:bg-background md:hidden'>
         {/* Step Indicator Header */}
         <div className='mb-5 flex items-center justify-between'>
           {mobileStep === 2 ? (
@@ -585,95 +596,99 @@ export function DuckPayCheckoutView({
         )}
       </div>
 
-      {/* ==================== DESKTOP 2-COLUMN VIEW (>=768px) ==================== */}
-      <div className='hidden md:grid md:grid-cols-12 md:overflow-hidden md:rounded-2xl md:border md:border-zinc-200/90 md:bg-white md:shadow-sm dark:md:border-zinc-800 dark:md:bg-zinc-950'>
-        {/* Left Column: Merchant Brand & Amount Summary */}
-        <aside className='flex flex-col justify-between border-r border-zinc-200/80 bg-zinc-50/70 p-8 md:col-span-5 dark:border-zinc-800 dark:bg-zinc-900/40'>
-          <div className='space-y-6'>
-            <div className='flex items-center gap-3'>
-              {brandAvatar('md')}
-              <div className='min-w-0'>
-                <p className='truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50'>
-                  {storeName}
-                </p>
-                <p className='inline-flex items-center gap-1 text-[11px] text-zinc-500'>
-                  <Lock className='h-3 w-3' />
-                  Verified checkout
-                </p>
+      {/* ==================== DESKTOP FULL-BLEED 2-COLUMN VIEW (>=768px) ==================== */}
+      <div className='hidden min-h-screen md:grid md:grid-cols-2'>
+        {/* Left Half: Merchant Brand & Amount Summary */}
+        <aside className='flex flex-col border-r border-zinc-200/80 bg-zinc-50/80 px-10 py-14 lg:px-16 dark:border-zinc-800 dark:bg-zinc-900/40'>
+          <div className='ml-auto flex w-full max-w-md flex-1 flex-col justify-between'>
+            <div className='space-y-8'>
+              <div className='flex items-center gap-3'>
+                {brandAvatar('md')}
+                <div className='min-w-0'>
+                  <p className='truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50'>
+                    {storeName}
+                  </p>
+                  <p className='inline-flex items-center gap-1 text-[11px] text-zinc-500'>
+                    <Lock className='h-3 w-3' />
+                    Verified checkout
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <div className='space-y-1.5 border-y border-zinc-200/80 py-6 dark:border-zinc-800'>
-              <p className='text-xs font-medium text-zinc-500'>Amount due</p>
-              <p className='text-4xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50'>
-                {formattedAmount}
-              </p>
-              {expiresLabel ? (
-                <p className='inline-flex items-center gap-1.5 pt-1 font-mono text-[11px] text-zinc-500'>
-                  <Clock className='h-3 w-3' />
-                  {expiresLabel}
+              <div className='space-y-1.5 border-y border-zinc-200/80 py-7 dark:border-zinc-800'>
+                <p className='text-xs font-medium text-zinc-500'>Amount due</p>
+                <p className='text-4xl font-semibold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50'>
+                  {formattedAmount}
                 </p>
+                {expiresLabel ? (
+                  <p className='inline-flex items-center gap-1.5 pt-1 font-mono text-[11px] text-zinc-500'>
+                    <Clock className='h-3 w-3' />
+                    {expiresLabel}
+                  </p>
+                ) : null}
+              </div>
+
+              {orderId || description ? (
+                <div className='space-y-2.5 text-xs'>
+                  {orderId ? (
+                    <div className='flex items-center justify-between gap-3'>
+                      <span className='text-zinc-500'>Reference</span>
+                      <span className='truncate font-mono font-medium text-zinc-900 dark:text-zinc-100'>
+                        {orderId}
+                      </span>
+                    </div>
+                  ) : null}
+                  {description ? (
+                    <div className='flex items-center justify-between gap-3'>
+                      <span className='shrink-0 text-zinc-500'>Item</span>
+                      <span className='truncate text-right font-medium text-zinc-900 dark:text-zinc-100'>
+                        {description}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
             </div>
 
-            {orderId || description ? (
-              <div className='space-y-2.5 text-xs'>
-                {orderId ? (
-                  <div className='flex items-center justify-between gap-3'>
-                    <span className='text-zinc-500'>Reference</span>
-                    <span className='truncate font-mono font-medium text-zinc-900 dark:text-zinc-100'>
-                      {orderId}
-                    </span>
-                  </div>
-                ) : null}
-                {description ? (
-                  <div className='flex items-center justify-between gap-3'>
-                    <span className='shrink-0 text-zinc-500'>Item</span>
-                    <span className='truncate text-right font-medium text-zinc-900 dark:text-zinc-100'>
-                      {description}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          <div className='mt-10 space-y-4'>
-            {hasSupport ? (
-              <div className='space-y-2'>
-                <p className='text-[11px] font-medium text-zinc-500'>
-                  Need help?
-                </p>
-                {supportLinks}
-              </div>
-            ) : null}
-            {trustFooter}
+            <div className='mt-12 space-y-4'>
+              {hasSupport ? (
+                <div className='space-y-2'>
+                  <p className='text-[11px] font-medium text-zinc-500'>
+                    Need help?
+                  </p>
+                  {supportLinks}
+                </div>
+              ) : null}
+              {trustFooter}
+            </div>
           </div>
         </aside>
 
-        {/* Right Column: Transfer Details + Verification Form */}
-        <div className='space-y-6 p-8 md:col-span-7'>
-          {enabledWallets.length === 0 ? (
-            <div className='rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-900/40'>
-              <p className='text-sm font-medium text-foreground'>
-                No receiving wallets enabled
-              </p>
-              <p className='mt-1 text-xs text-muted-foreground'>
-                Ask the store to enable a wallet in Settings → Wallets.
-              </p>
-            </div>
-          ) : (
-            <>
-              {walletSelector}
-              {recipientCard}
-              <div className='space-y-3 border-t border-zinc-100 pt-5 dark:border-zinc-800'>
-                <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
-                  Confirm your transfer
+        {/* Right Half: Transfer Details + Verification Form */}
+        <div className='flex flex-col bg-white px-10 py-14 lg:px-16 dark:bg-zinc-950'>
+          <div className='mr-auto w-full max-w-md space-y-6'>
+            {enabledWallets.length === 0 ? (
+              <div className='rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-900/40'>
+                <p className='text-sm font-medium text-foreground'>
+                  No receiving wallets enabled
                 </p>
-                {verifyFormFields}
+                <p className='mt-1 text-xs text-muted-foreground'>
+                  Ask the store to enable a wallet in Settings → Wallets.
+                </p>
               </div>
-            </>
-          )}
+            ) : (
+              <>
+                {walletSelector}
+                {recipientCard}
+                <div className='space-y-3 border-t border-zinc-100 pt-5 dark:border-zinc-800'>
+                  <p className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
+                    Confirm your transfer
+                  </p>
+                  {verifyFormFields}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -352,8 +352,8 @@ export default function PublicCheckoutPage({
     const txIdDisplay = receipt?.transactionId || 'Verified'
 
     return (
-      <div className='mx-auto w-full px-4 py-6 md:max-w-lg md:p-0'>
-        <div className='overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950'>
+      <div className='mx-auto flex min-h-screen w-full items-start justify-center bg-zinc-50/70 px-4 py-6 dark:bg-background md:items-center md:py-14'>
+        <div className='w-full overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950 md:max-w-lg'>
           {/* Success Hero */}
           <div className='border-b border-zinc-100 bg-zinc-50/70 px-5 py-8 text-center dark:border-zinc-800 dark:bg-zinc-900/50 md:px-8'>
             <div className='mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'>
