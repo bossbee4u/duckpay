@@ -1,8 +1,12 @@
 import { ISendMailOptions, MailerService } from '@nest-modules/mailer'
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
+import axios from 'axios'
 import { Model, Types } from 'mongoose'
-import { getMailConfigSummary } from './mail.config'
+import {
+  getHostingerMailApiConfig,
+  getMailConfigSummary,
+} from './mail.config'
 import { layoutContext, renderTemplate } from './render-template'
 import { SentEmail, SentEmailDocument } from './schemas/sent-email.schema'
 import { User, UserDocument } from '../users/schemas/user.schema'
@@ -80,6 +84,7 @@ const parseProviderMessageId = (response: unknown): string | undefined =>
 @Injectable()
 export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name)
+  private cachedHostingerMailboxId: string | null = null
 
   constructor(
     private readonly mailerService: MailerService,
@@ -93,10 +98,26 @@ export class MailService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    const hostinger = getHostingerMailApiConfig()
+    if (hostinger.token) {
+      this.resolveHostingerMailboxId()
+        .then((mailboxId) => {
+          this.logger.log(
+            `Hostinger Mail API ready (mailbox=${mailboxId}, baseUrl=${hostinger.baseUrl})`,
+          )
+        })
+        .catch((err: any) => {
+          this.logger.error(
+            `Hostinger Mail API verify FAILED: ${err?.message ?? err}`,
+          )
+        })
+      return
+    }
+
     const summary = getMailConfigSummary()
     if (!summary.host) {
       this.logger.warn(
-        'SMTP not configured (MAIL_HOST is empty) — verification and account emails will fail until MAIL_HOST/MAIL_USER/MAIL_PASS are set.',
+        'Mail transport not configured (neither HOSTINGER_MAIL_API_TOKEN nor MAIL_HOST is set).',
       )
       return
     }
@@ -115,6 +136,127 @@ export class MailService implements OnModuleInit {
           )
         })
     }
+  }
+
+  private async resolveHostingerMailboxId(): Promise<string> {
+    const { token, mailboxId, baseUrl } = getHostingerMailApiConfig()
+    if (!token) throw new Error('HOSTINGER_MAIL_API_TOKEN is not configured')
+    if (mailboxId) return mailboxId
+    if (this.cachedHostingerMailboxId) return this.cachedHostingerMailboxId
+
+    const res = await axios.get(`${baseUrl}/api/v1/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 10_000,
+    })
+
+    const data = res.data?.data ?? res.data
+    const candidates: Array<{ resourceId?: string; id?: string; address?: string; email?: string }> = []
+    if (Array.isArray(data?.mailboxes)) {
+      candidates.push(...data.mailboxes)
+    } else if (Array.isArray(data)) {
+      candidates.push(...data)
+    } else if (data && typeof data === 'object' && (data.resourceId || data.id)) {
+      candidates.push(data)
+    }
+
+    const preferredEmail = (
+      process.env.MAIL_USER?.trim() ||
+      toAddressList(process.env.MAIL_FROM)[0] ||
+      ''
+    ).toLowerCase()
+
+    const matched =
+      (preferredEmail &&
+        candidates.find(
+          (m) => (m.address || m.email || '').toLowerCase() === preferredEmail,
+        )) ||
+      candidates[0]
+
+    const resolvedId = matched?.resourceId || matched?.id
+    if (!resolvedId) {
+      throw new Error(
+        'Hostinger Mail API /api/v1/me returned no authorized mailboxes. Set HOSTINGER_MAILBOX_ID or check token mailbox scope.',
+      )
+    }
+
+    this.cachedHostingerMailboxId = resolvedId
+    return resolvedId
+  }
+
+  private extractDisplayName(from: ISendMailOptions['from']): string | undefined {
+    if (!from) return undefined
+    if (typeof from === 'object' && 'name' in from && from.name) {
+      return String(from.name).trim() || undefined
+    }
+    if (typeof from === 'string') {
+      const match = from.match(/^\s*"?([^"<>]+?)"?\s*<[^<>]+>\s*$/)
+      if (match?.[1]?.trim()) return match[1].trim()
+    }
+    return undefined
+  }
+
+  private async sendViaHostingerApi(options: ISendMailOptions) {
+    const { token, baseUrl } = getHostingerMailApiConfig()
+    if (!token) throw new Error('HOSTINGER_MAIL_API_TOKEN is not configured')
+    const mailboxId = await this.resolveHostingerMailboxId()
+
+    const to = toAddressList(options.to)
+    const cc = toAddressList(options.cc)
+    const bcc = toAddressList(options.bcc as any)
+    let html = typeof options.html === 'string' ? options.html : undefined
+    if (!html && options.template) {
+      html = renderTemplate(options.template, options.context ?? {}) ?? undefined
+    }
+    const text = typeof options.text === 'string' ? options.text : undefined
+    const displayName =
+      this.extractDisplayName(options.from) ||
+      this.extractDisplayName(process.env.MAIL_FROM)
+
+    const payload: Record<string, any> = {
+      ...(to.length ? { to } : {}),
+      ...(cc.length ? { cc } : {}),
+      ...(bcc.length ? { bcc } : {}),
+      ...(displayName ? { displayName } : {}),
+      ...(options.subject ? { subject: options.subject } : {}),
+      ...(text ? { text } : {}),
+      ...(html ? { html } : {}),
+    }
+
+    try {
+      const res = await axios.post(
+        `${baseUrl}/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/send`,
+        payload,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          timeout: 15_000,
+        },
+      )
+      return {
+        response: `${res.status} Hostinger Mail API accepted`,
+        messageId: res.headers?.['x-request-id'] || undefined,
+      }
+    } catch (e: any) {
+      const status = e?.response?.status
+      const body = e?.response?.data
+      const code = body?.code || e?.code
+      const msg = body?.error || body?.message || e?.message || String(e)
+      const err = new Error(
+        `Hostinger Mail API${status ? ` (${status})` : ''}${code ? ` [${code}]` : ''}: ${msg}`,
+      ) as any
+      err.code = code
+      err.responseCode = status
+      throw err
+    }
+  }
+
+  private async dispatchMail(options: ISendMailOptions) {
+    if (getHostingerMailApiConfig().token) {
+      return this.sendViaHostingerApi(options)
+    }
+    return this.mailerService.sendMail(options)
   }
 
   async getRecentEmails(limit = 20) {
@@ -136,14 +278,14 @@ export class MailService implements OnModuleInit {
     const { from, replyTo } = this.senderAddresses('notifications')
     const options: ISendMailOptions = {
       to: recipient,
-      subject: 'DuckPay SMTP Test Email',
-      text: 'Your DuckPay SMTP configuration is working!',
-      html: '<p>Your <strong>DuckPay</strong> SMTP configuration is working!</p>',
+      subject: 'DuckPay Mail Test',
+      text: 'Your DuckPay email configuration is working!',
+      html: '<p>Your <strong>DuckPay</strong> email configuration is working!</p>',
       ...(from ? { from } : {}),
       ...(replyTo ? { replyTo } : {}),
     }
     try {
-      const info = await this.mailerService.sendMail(options)
+      const info = await this.dispatchMail(options)
       return {
         ok: true,
         config: getMailConfigSummary(),
@@ -260,7 +402,7 @@ export class MailService implements OnModuleInit {
 
     const result: SendResult = { sentAt: new Date() }
     try {
-      result.info = await this.mailerService.sendMail(options)
+      result.info = await this.dispatchMail(options)
     } catch (e) {
       result.error = e?.message ?? String(e)
       this.logger.error(
@@ -321,7 +463,7 @@ export class MailService implements OnModuleInit {
     }
     const result: SendResult = { sentAt: new Date() }
     try {
-      result.info = await this.mailerService.sendMail(sendMailOptions)
+      result.info = await this.dispatchMail(sendMailOptions)
     } catch (e) {
       result.error = e?.message ?? String(e)
       this.logger.error(
@@ -354,7 +496,7 @@ export class MailService implements OnModuleInit {
 
     const result: SendResult = { sentAt: new Date() }
     try {
-      result.info = await this.mailerService.sendMail(sendMailOptions)
+      result.info = await this.dispatchMail(sendMailOptions)
     } catch (e) {
       result.error = e?.message ?? String(e)
       this.logger.error(

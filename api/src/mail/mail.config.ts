@@ -34,9 +34,23 @@ export function getMailTransportConfig() {
   }
 }
 
+export function getHostingerMailApiConfig() {
+  const token = process.env.HOSTINGER_MAIL_API_TOKEN?.trim() || null
+  const mailboxId = process.env.HOSTINGER_MAILBOX_ID?.trim() || null
+  const baseUrl = (
+    process.env.HOSTINGER_MAIL_API_URL?.trim() ||
+    'https://api.mail.hostinger.com'
+  ).replace(/\/+$/, '')
+  return { token, mailboxId, baseUrl }
+}
+
 export function getMailConfigSummary() {
   const cfg = getMailTransportConfig()
+  const hostinger = getHostingerMailApiConfig()
   return {
+    mode: hostinger.token ? 'hostinger-api' : 'smtp',
+    hasHostingerToken: Boolean(hostinger.token),
+    hostingerMailboxId: hostinger.mailboxId,
     host: cfg.host ?? null,
     port: cfg.port,
     secure: cfg.secure,
