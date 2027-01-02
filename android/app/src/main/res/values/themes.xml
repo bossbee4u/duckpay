@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
-    <style name="Theme.DuckPay" parent="android:Theme.Material.Light.DarkActionBar">
+    <style name="Theme.DuckVg" parent="android:Theme.Material.Light.DarkActionBar">
         <!-- Primary brand color. -->
         <item name="android:colorPrimary">#C4620A</item>
         <item name="android:colorPrimaryDark">#A04405</item>
@@ -13,7 +13,7 @@
     </style>
     
     <!-- Theme without action bar -->
-    <style name="Theme.DuckPay.NoActionBar" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.DuckVg.NoActionBar" parent="android:Theme.Material.Light.NoActionBar">
         <!-- Primary brand color. -->
         <item name="android:colorPrimary">#C4620A</item>
         <item name="android:colorPrimaryDark">#A04405</item>

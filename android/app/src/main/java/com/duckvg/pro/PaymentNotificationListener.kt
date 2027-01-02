@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.app.Notification
 import android.service.notification.NotificationListenerService
@@ -13,29 +13,29 @@ import kotlinx.coroutines.launch
  * Least-privilege incoming payment notification listener.
  * 1) Anti-hijacking guard checks packageName BEFORE accessing extras.
  * 2) Conservative filter drops OTP, promo, login, and outgoing alerts.
- * 3) Persists immediately to DuckPayQueueStore before uploading (bulk-safe, zero drops).
+ * 3) Persists immediately to DuckVgQueueStore before uploading (bulk-safe, zero drops).
  */
 class PaymentNotificationListener : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var settings: DuckPaySettingsManager
-    private lateinit var forwarder: DuckPayForwarderClient
-    private lateinit var logStore: DuckPayActivityLogStore
+    private lateinit var settings: DuckVgSettingsManager
+    private lateinit var forwarder: DuckVgForwarderClient
+    private lateinit var logStore: DuckVgActivityLogStore
 
     @Volatile
     private var activeRules: List<ParserRule> = ParserEngine.DEFAULT_RULES
 
     override fun onCreate() {
         super.onCreate()
-        settings = DuckPaySettingsManager(applicationContext)
-        forwarder = DuckPayForwarderClient(settings)
-        logStore = DuckPayActivityLogStore(applicationContext)
+        settings = DuckVgSettingsManager(applicationContext)
+        forwarder = DuckVgForwarderClient(settings)
+        logStore = DuckVgActivityLogStore(applicationContext)
 
         scope.launch {
             forwarder.fetchRemoteRules()?.let { remote ->
                 activeRules = ParserEngine.mergeRules(remote)
             }
-            DuckPayQueueStore.flushQueue(applicationContext, settings, forwarder, logStore)
+            DuckVgQueueStore.flushQueue(applicationContext, settings, forwarder, logStore)
         }
     }
 
@@ -68,7 +68,7 @@ class PaymentNotificationListener : NotificationListenerService() {
         )
 
         // Persist first (crash-safe, handles bulk bursts) and show immediately as Waiting.
-        DuckPayQueueStore.enqueue(
+        DuckVgQueueStore.enqueue(
             context = applicationContext,
             item = PendingPaymentItem(
                 txDocId = parsed.txDocId,
@@ -96,7 +96,7 @@ class PaymentNotificationListener : NotificationListenerService() {
         )
 
         scope.launch {
-            DuckPayQueueStore.flushQueue(applicationContext, settings, forwarder, logStore)
+            DuckVgQueueStore.flushQueue(applicationContext, settings, forwarder, logStore)
         }
     }
 

@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.Context
 import android.os.Build
@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Stores device key (dp_dev_*) and optional direct webhook token using
  * Android KeyStore AES-256-GCM encryption.
  */
-class DuckPaySettingsManager(context: Context) {
+class DuckVgSettingsManager(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -144,13 +144,13 @@ class DuckPaySettingsManager(context: Context) {
             .lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
-        return if (model.isEmpty()) "duckpay-collector" else "$model-collector"
+        return if (model.isEmpty()) "duckvg-collector" else "$model-collector"
     }
 
     companion object {
-        private const val PREFS_NAME = "duckpay_collector_prefs"
+        private const val PREFS_NAME = "duckvg_collector_prefs"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        private const val KEY_ALIAS = "duckpay_aes256_gcm_key"
+        private const val KEY_ALIAS = "duckvg_aes256_gcm_key"
         private const val AES_GCM = "AES/GCM/NoPadding"
 
         private const val DEFAULT_API_BASE_URL = "https://api.duckvg.pro/api/v1"

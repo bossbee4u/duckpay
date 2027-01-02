@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.os.Build
 import com.duckvg.pro.BuildConfig
@@ -36,7 +36,7 @@ data class QrLinkResult(
     val deviceName: String,
 )
 
-object DuckPayPairingClient {
+object DuckVgPairingClient {
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val client = OkHttpClient.Builder()

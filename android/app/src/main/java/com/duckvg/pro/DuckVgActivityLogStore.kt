@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +20,7 @@ data class AlertLogEntry(
  * Local activity log storing the 100 most recent captured incoming payments.
  * Emits live change ticks via [changes] so the Home screen updates immediately.
  */
-class DuckPayActivityLogStore(context: Context) {
+class DuckVgActivityLogStore(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -96,7 +96,7 @@ class DuckPayActivityLogStore(context: Context) {
     }
 
     companion object {
-        private const val PREFS_NAME = "duckpay_activity_logs"
+        private const val PREFS_NAME = "duckvg_activity_logs"
         private const val KEY_LOGS = "logs_json"
         private const val MAX_ENTRIES = 100
 

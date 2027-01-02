@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -17,11 +17,11 @@ import androidx.core.content.ContextCompat
  * Lightweight 24/7 foreground service keeping DuckVG Collector alive on
  * aggressive OEM battery managers (itel/Infinix/Tecno, Xiaomi, Oppo, Vivo).
  */
-class DuckPayForegroundService : Service() {
+class DuckVgForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannel()
-        val openIntent = Intent(this, DuckPayMainActivity::class.java).apply {
+        val openIntent = Intent(this, DuckVgMainActivity::class.java).apply {
             this.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pi = PendingIntent.getActivity(
@@ -73,16 +73,16 @@ class DuckPayForegroundService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "duckpay_keepalive_v2"
+        private const val CHANNEL_ID = "duckvg_keepalive_v2"
         private const val NOTIFICATION_ID = 8801
 
         fun start(context: Context) {
-            val intent = Intent(context, DuckPayForegroundService::class.java)
+            val intent = Intent(context, DuckVgForegroundService::class.java)
             ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, DuckPayForegroundService::class.java))
+            context.stopService(Intent(context, DuckVgForegroundService::class.java))
         }
     }
 }

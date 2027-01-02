@@ -17,17 +17,17 @@
     </queries>
 
     <application
-        android:name=".duckpay.DuckPayApplication"
+        android:name=".DuckVgApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.DuckPay">
+        android:theme="@style/Theme.DuckVg">
 
         <service
-            android:name=".duckpay.PaymentNotificationListener"
+            android:name=".PaymentNotificationListener"
             android:label="DuckVG Payment Listener"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -37,7 +37,7 @@
         </service>
 
         <service
-            android:name=".duckpay.DuckPayForegroundService"
+            android:name=".DuckVgForegroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -46,7 +46,7 @@
         </service>
 
         <receiver
-            android:name=".duckpay.DuckPayBootReceiver"
+            android:name=".DuckVgBootReceiver"
             android:enabled="true"
             android:exported="false"
             android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
@@ -57,9 +57,9 @@
         </receiver>
 
         <activity
-            android:name=".duckpay.DuckPayMainActivity"
+            android:name=".DuckVgMainActivity"
             android:exported="true"
-            android:theme="@style/Theme.DuckPay.NoActionBar"
+            android:theme="@style/Theme.DuckVg.NoActionBar"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

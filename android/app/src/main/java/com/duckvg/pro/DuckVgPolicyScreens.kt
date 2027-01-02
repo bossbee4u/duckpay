@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.Context
 import android.content.Intent
@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.duckvg.pro.ui.theme.Orange700
 import com.duckvg.pro.ui.theme.OrangeLight
 
-object DuckPayPolicyLinks {
+object DuckVgPolicyLinks {
     const val PRIVACY_POLICY_URL = "https://duckvg.pro/privacy-policy"
     const val TERMS_OF_SERVICE_URL = "https://duckvg.pro/terms-of-service"
     const val SECURITY_URL = "https://duckvg.pro/security"
@@ -110,7 +110,7 @@ fun NotificationAccessDisclosureDialog(
                 )
 
                 TextButton(
-                    onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.PRIVACY_POLICY_URL) },
+                    onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.PRIVACY_POLICY_URL) },
                 ) {
                     Text(
                         text = "Read full Privacy Policy",
@@ -198,12 +198,12 @@ fun DataSafetyPolicyDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TextButton(
-                        onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.PRIVACY_POLICY_URL) },
+                        onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.PRIVACY_POLICY_URL) },
                     ) {
                         Text("Privacy Policy", style = MaterialTheme.typography.labelMedium)
                     }
                     TextButton(
-                        onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.TERMS_OF_SERVICE_URL) },
+                        onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.TERMS_OF_SERVICE_URL) },
                     ) {
                         Text("Terms", style = MaterialTheme.typography.labelMedium)
                     }

@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.Context
 import kotlinx.coroutines.sync.Mutex
@@ -34,9 +34,9 @@ data class PendingPaymentItem(
  * Crash-safe persistent FIFO queue for incoming payment notifications.
  * Handles bulk bursts and offline periods without ever skipping a transaction.
  */
-object DuckPayQueueStore {
+object DuckVgQueueStore {
 
-    private const val FILE_NAME = "duckpay_pending_queue.json"
+    private const val FILE_NAME = "duckvg_pending_queue.json"
     private val fileLock = Any()
     private val flushMutex = Mutex()
 
@@ -75,9 +75,9 @@ object DuckPayQueueStore {
      */
     suspend fun flushQueue(
         context: Context,
-        settings: DuckPaySettingsManager,
-        forwarder: DuckPayForwarderClient,
-        logStore: DuckPayActivityLogStore,
+        settings: DuckVgSettingsManager,
+        forwarder: DuckVgForwarderClient,
+        logStore: DuckVgActivityLogStore,
     ) {
         if (!settings.forwardingEnabled || settings.getDeviceKey().isBlank()) return
         if (!flushMutex.tryLock()) return

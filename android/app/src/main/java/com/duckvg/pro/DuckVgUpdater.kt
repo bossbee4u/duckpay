@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.Context
 import android.content.Intent
@@ -25,7 +25,7 @@ sealed class UpdateCheckResult {
     data class Failed(val message: String) : UpdateCheckResult()
 }
 
-object DuckPayUpdater {
+object DuckVgUpdater {
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

@@ -3,11 +3,11 @@
 -keepattributes SourceFile,LineNumberTable
 
 # Keep Android entry points referenced from AndroidManifest.xml
--keep class com.duckvg.pro.duckpay.DuckPayApplication { *; }
--keep class com.duckvg.pro.duckpay.DuckPayMainActivity { *; }
--keep class com.duckvg.pro.duckpay.PaymentNotificationListener { *; }
--keep class com.duckvg.pro.duckpay.DuckPayForegroundService { *; }
--keep class com.duckvg.pro.duckpay.DuckPayBootReceiver { *; }
+-keep class com.duckvg.pro.DuckVgApplication { *; }
+-keep class com.duckvg.pro.DuckVgMainActivity { *; }
+-keep class com.duckvg.pro.PaymentNotificationListener { *; }
+-keep class com.duckvg.pro.DuckVgForegroundService { *; }
+-keep class com.duckvg.pro.DuckVgBootReceiver { *; }
 
 # Keep OkHttp / Play Services Code Scanner reflection targets
 -dontwarn okhttp3.**

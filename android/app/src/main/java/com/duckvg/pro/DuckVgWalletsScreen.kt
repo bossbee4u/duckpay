@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -89,7 +89,7 @@ fun filterInstalledPackages(context: android.content.Context, packages: Set<Stri
  * so switching tabs and scrolling stay instant and 60fps smooth.
  */
 @Composable
-fun DuckPayWalletsScreen(
+fun DuckVgWalletsScreen(
     selectedPackages: Set<String>,
     onTogglePackage: (String, Boolean) -> Unit,
 ) {
@@ -389,7 +389,7 @@ private fun GroupedInstalledAppRow(
 
 @Preview(showBackground = true, name = "DuckVG Apps — Light")
 @Composable
-private fun DuckPayAppsPreviewLight() {
+private fun DuckVgAppsPreviewLight() {
     TextbeeTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(
@@ -412,8 +412,8 @@ private fun DuckPayAppsPreviewLight() {
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckVG Apps — Dark")
 @Composable
-private fun DuckPayAppsPreviewDark() {
+private fun DuckVgAppsPreviewDark() {
     TextbeeTheme(darkTheme = true) {
-        DuckPayAppsPreviewLight()
+        DuckVgAppsPreviewLight()
     }
 }

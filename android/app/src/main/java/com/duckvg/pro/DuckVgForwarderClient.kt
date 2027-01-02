@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -20,8 +20,8 @@ data class ForwardOutcome(
  * 1) Cloud Sync -> POST {apiBaseUrl}/payments/ingest with scoped dp_dev_* key
  * 2) Optional Direct Webhook -> HTTPS POST to merchant URL with Bearer token
  */
-class DuckPayForwarderClient(
-    private val settings: DuckPaySettingsManager,
+class DuckVgForwarderClient(
+    private val settings: DuckVgSettingsManager,
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)

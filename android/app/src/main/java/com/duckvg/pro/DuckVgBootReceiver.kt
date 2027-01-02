@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -8,7 +8,7 @@ import android.content.Intent
  * Restarts the 24/7 DuckVG collector foreground service after device reboot,
  * app update, or quickboot if forwarding is enabled.
  */
-class DuckPayBootReceiver : BroadcastReceiver() {
+class DuckVgBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         val allowed = setOf(
@@ -19,10 +19,10 @@ class DuckPayBootReceiver : BroadcastReceiver() {
         )
         if (action !in allowed) return
 
-        val settings = DuckPaySettingsManager(context.applicationContext)
+        val settings = DuckVgSettingsManager(context.applicationContext)
         if (settings.forwardingEnabled) {
             try {
-                DuckPayForegroundService.start(context.applicationContext)
+                DuckVgForegroundService.start(context.applicationContext)
             } catch (_: Exception) {
                 // Android 12+ may restrict background FGS starts until user opens app
             }

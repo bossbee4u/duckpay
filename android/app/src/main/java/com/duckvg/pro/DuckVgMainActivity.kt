@@ -1,4 +1,4 @@
-package com.duckvg.pro.duckpay
+package com.duckvg.pro
 
 import android.Manifest
 import android.content.ComponentName
@@ -122,7 +122,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-private enum class DuckPayTab(val label: String, val icon: ImageVector) {
+private enum class DuckVgTab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
     APPS("Apps", Icons.Default.List),
     SETTINGS("Settings", Icons.Default.Settings),
@@ -140,16 +140,16 @@ private val heartbeatHttpClient: OkHttpClient by lazy {
         .build()
 }
 
-class DuckPayMainActivity : ComponentActivity() {
+class DuckVgMainActivity : ComponentActivity() {
 
-    private lateinit var settings: DuckPaySettingsManager
-    private lateinit var logStore: DuckPayActivityLogStore
+    private lateinit var settings: DuckVgSettingsManager
+    private lateinit var logStore: DuckVgActivityLogStore
     private var resumeTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        settings = DuckPaySettingsManager(applicationContext)
-        logStore = DuckPayActivityLogStore(applicationContext)
+        settings = DuckVgSettingsManager(applicationContext)
+        logStore = DuckVgActivityLogStore(applicationContext)
 
         // Seed BuildConfig API URL on first launch or migrate any stale/cleartext dev URL.
         val currentUrl = settings.apiBaseUrl
@@ -171,28 +171,28 @@ class DuckPayMainActivity : ComponentActivity() {
 
                 LaunchedEffect(resumeTick) {
                     if (!isPlayStoreBuild()) {
-                        val info = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+                        val info = DuckVgUpdater.checkForUpdate(settings.apiBaseUrl)
                         forcedUpdate = if (info?.forceUpdate == true) info else null
                     }
                 }
 
                 if (!isLinked) {
-                    DuckPayLoginScreen(
+                    DuckVgLoginScreen(
                         settings = settings,
                         onLinked = {
                             if (settings.forwardingEnabled) {
-                                DuckPayForegroundService.start(applicationContext)
+                                DuckVgForegroundService.start(applicationContext)
                             }
                             isLinked = true
                         },
                     )
                 } else {
-                    DuckPayShell(
+                    DuckVgShell(
                         settings = settings,
                         logStore = logStore,
                         resumeTick = resumeTick,
                         onUnlinked = {
-                            DuckPayForegroundService.stop(applicationContext)
+                            DuckVgForegroundService.stop(applicationContext)
                             isLinked = false
                         },
                     )
@@ -231,7 +231,7 @@ class DuckPayMainActivity : ComponentActivity() {
                             Button(
                                 onClick = {
                                     forcedUpdateError = null
-                                    val opened = DuckPayUpdater.openUpdateUrl(ctx, info.apkUrl)
+                                    val opened = DuckVgUpdater.openUpdateUrl(ctx, info.apkUrl)
                                     if (!opened) {
                                         forcedUpdateError = "Could not open download link."
                                     }
@@ -305,7 +305,7 @@ private suspend fun sendTestPaymentPing(
     apiBaseUrl: String,
     deviceKey: String,
     deviceId: String,
-    logStore: DuckPayActivityLogStore,
+    logStore: DuckVgActivityLogStore,
 ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     if (deviceKey.isBlank()) return@withContext false to "Device key missing"
     val url = "${apiBaseUrl.trimEnd('/')}/payments/test-ping"
@@ -394,8 +394,8 @@ private fun activityItemShape(index: Int, total: Int): Shape = when {
 }
 
 @Composable
-private fun DuckPayLoginScreen(
-    settings: DuckPaySettingsManager,
+private fun DuckVgLoginScreen(
+    settings: DuckVgSettingsManager,
     onLinked: () -> Unit,
 ) {
     Surface(
@@ -432,7 +432,7 @@ private fun DuckPayLoginScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            DuckPayLinkDeviceCard(
+            DuckVgLinkDeviceCard(
                 settings = settings,
                 onLinked = onLinked,
             )
@@ -443,7 +443,7 @@ private fun DuckPayLoginScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
-                    onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.PRIVACY_POLICY_URL) },
+                    onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.PRIVACY_POLICY_URL) },
                 ) {
                     Text(
                         text = "Privacy Policy",
@@ -457,7 +457,7 @@ private fun DuckPayLoginScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(
-                    onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.TERMS_OF_SERVICE_URL) },
+                    onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.TERMS_OF_SERVICE_URL) },
                 ) {
                     Text(
                         text = "Terms of Service",
@@ -471,19 +471,19 @@ private fun DuckPayLoginScreen(
 }
 
 @Composable
-private fun DuckPayShell(
-    settings: DuckPaySettingsManager,
-    logStore: DuckPayActivityLogStore,
+private fun DuckVgShell(
+    settings: DuckVgSettingsManager,
+    logStore: DuckVgActivityLogStore,
     resumeTick: Int,
     onUnlinked: () -> Unit,
 ) {
     val context = LocalContext.current
-    var activeTab by remember { mutableStateOf(DuckPayTab.HOME) }
+    var activeTab by remember { mutableStateOf(DuckVgTab.HOME) }
     var forwardingEnabled by remember { mutableStateOf(settings.forwardingEnabled) }
     var selectedPackages by remember {
         mutableStateOf(filterInstalledPackages(context, settings.selectedPackages))
     }
-    val logChangeTick by DuckPayActivityLogStore.changes.collectAsState()
+    val logChangeTick by DuckVgActivityLogStore.changes.collectAsState()
     var logs by remember { mutableStateOf(logStore.getRecent(50)) }
 
     val notifPermLauncher = rememberLauncherForActivityResult(
@@ -500,8 +500,8 @@ private fun DuckPayShell(
     // Flush any queued offline payments whenever the app opens or resumes.
     LaunchedEffect(resumeTick) {
         withContext(Dispatchers.IO) {
-            val forwarder = DuckPayForwarderClient(settings)
-            DuckPayQueueStore.flushQueue(context.applicationContext, settings, forwarder, logStore)
+            val forwarder = DuckVgForwarderClient(settings)
+            DuckVgQueueStore.flushQueue(context.applicationContext, settings, forwarder, logStore)
         }
     }
 
@@ -522,7 +522,7 @@ private fun DuckPayShell(
                 containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
             ) {
-                DuckPayTab.entries.forEach { tab ->
+                DuckVgTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = activeTab == tab,
                         onClick = { activeTab = tab },
@@ -545,14 +545,14 @@ private fun DuckPayShell(
             color = MaterialTheme.colorScheme.background,
         ) {
             when (activeTab) {
-                DuckPayTab.HOME -> DuckPayHomeScreen(
+                DuckVgTab.HOME -> DuckVgHomeScreen(
                     settings = settings,
                     forwardingEnabled = forwardingEnabled,
                     onToggleForwarding = { enabled ->
                         forwardingEnabled = enabled
                         settings.forwardingEnabled = enabled
-                        if (enabled) DuckPayForegroundService.start(context)
-                        else DuckPayForegroundService.stop(context)
+                        if (enabled) DuckVgForegroundService.start(context)
+                        else DuckVgForegroundService.stop(context)
                     },
                     selectedCount = selectedPackages.size,
                     logs = logs,
@@ -563,25 +563,25 @@ private fun DuckPayShell(
                     resumeTick = resumeTick,
                 )
 
-                DuckPayTab.APPS -> DuckPayWalletsScreen(
+                DuckVgTab.APPS -> DuckVgWalletsScreen(
                     selectedPackages = selectedPackages,
                     onTogglePackage = { pkg, enabled ->
-                        if (SecurityGuards.isBlocked(pkg)) return@DuckPayWalletsScreen
+                        if (SecurityGuards.isBlocked(pkg)) return@DuckVgWalletsScreen
                         val next = if (enabled) selectedPackages + pkg else selectedPackages - pkg
                         selectedPackages = next
                         settings.selectedPackages = next
                     },
                 )
 
-                DuckPayTab.SETTINGS -> DuckPaySettingsScreen(
+                DuckVgTab.SETTINGS -> DuckVgSettingsScreen(
                     settings = settings,
                     logStore = logStore,
                     forwardingEnabled = forwardingEnabled,
                     onToggleForwarding = { enabled ->
                         forwardingEnabled = enabled
                         settings.forwardingEnabled = enabled
-                        if (enabled) DuckPayForegroundService.start(context)
-                        else DuckPayForegroundService.stop(context)
+                        if (enabled) DuckVgForegroundService.start(context)
+                        else DuckVgForegroundService.stop(context)
                     },
                     selectedCount = selectedPackages.size,
                     resumeTick = resumeTick,
@@ -593,8 +593,8 @@ private fun DuckPayShell(
 }
 
 @Composable
-private fun DuckPayHomeScreen(
-    settings: DuckPaySettingsManager,
+private fun DuckVgHomeScreen(
+    settings: DuckVgSettingsManager,
     forwardingEnabled: Boolean,
     onToggleForwarding: (Boolean) -> Unit,
     selectedCount: Int,
@@ -619,7 +619,7 @@ private fun DuckPayHomeScreen(
 
     LaunchedEffect(Unit) {
         if (!isPlayStoreBuild()) {
-            updateInfo = DuckPayUpdater.checkForUpdate(settings.apiBaseUrl)
+            updateInfo = DuckVgUpdater.checkForUpdate(settings.apiBaseUrl)
         }
     }
 
@@ -771,7 +771,7 @@ private fun DuckPayHomeScreen(
                         Button(
                             onClick = {
                                 updateError = null
-                                val opened = DuckPayUpdater.openUpdateUrl(context, info.apkUrl)
+                                val opened = DuckVgUpdater.openUpdateUrl(context, info.apkUrl)
                                 if (!opened) {
                                     updateError = "Could not open download link."
                                 }
@@ -1058,9 +1058,9 @@ private fun MetricChip(
 }
 
 @Composable
-private fun DuckPaySettingsScreen(
-    settings: DuckPaySettingsManager,
-    logStore: DuckPayActivityLogStore,
+private fun DuckVgSettingsScreen(
+    settings: DuckVgSettingsManager,
+    logStore: DuckVgActivityLogStore,
     forwardingEnabled: Boolean,
     onToggleForwarding: (Boolean) -> Unit,
     selectedCount: Int,
@@ -1281,8 +1281,8 @@ private fun DuckPaySettingsScreen(
                             checked = keepAlive,
                             onCheckedChange = { enabled ->
                                 keepAlive = enabled
-                                if (enabled) DuckPayForegroundService.start(context)
-                                else DuckPayForegroundService.stop(context)
+                                if (enabled) DuckVgForegroundService.start(context)
+                                else DuckVgForegroundService.stop(context)
                             },
                         )
                     }
@@ -1406,7 +1406,7 @@ private fun DuckPaySettingsScreen(
                                     Button(
                                         onClick = {
                                             updateOpenError = null
-                                            val opened = DuckPayUpdater.openUpdateUrl(context, availableInfo.apkUrl)
+                                            val opened = DuckVgUpdater.openUpdateUrl(context, availableInfo.apkUrl)
                                             if (!opened) {
                                                 updateOpenError = "Could not open download link."
                                             }
@@ -1427,7 +1427,7 @@ private fun DuckPaySettingsScreen(
                                             checkingUpdate = true
                                             updateOpenError = null
                                             scope.launch {
-                                                updateCheckResult = DuckPayUpdater.checkForUpdateDetailed(settings.apiBaseUrl)
+                                                updateCheckResult = DuckVgUpdater.checkForUpdateDetailed(settings.apiBaseUrl)
                                                 checkingUpdate = false
                                             }
                                         },
@@ -1489,7 +1489,7 @@ private fun DuckPaySettingsScreen(
                         SettingsLinkRow(
                             title = "Privacy Policy",
                             subtitle = "duckvg.pro/privacy-policy",
-                            onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.PRIVACY_POLICY_URL) },
+                            onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.PRIVACY_POLICY_URL) },
                         )
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
@@ -1499,7 +1499,7 @@ private fun DuckPaySettingsScreen(
                         SettingsLinkRow(
                             title = "Terms of Service",
                             subtitle = "duckvg.pro/terms-of-service",
-                            onClick = { DuckPayPolicyLinks.openUrl(context, DuckPayPolicyLinks.TERMS_OF_SERVICE_URL) },
+                            onClick = { DuckVgPolicyLinks.openUrl(context, DuckVgPolicyLinks.TERMS_OF_SERVICE_URL) },
                         )
                     }
                 }
@@ -1684,8 +1684,8 @@ private fun SettingsPermissionRow(
 }
 
 @Composable
-private fun DuckPayLinkDeviceCard(
-    settings: DuckPaySettingsManager,
+private fun DuckVgLinkDeviceCard(
+    settings: DuckVgSettingsManager,
     onLinked: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1706,7 +1706,7 @@ private fun DuckPayLinkDeviceCard(
         isError = false
         message = "Connecting to server..."
         scope.launch {
-            DuckPayPairingClient.startCodePairing(settings.apiBaseUrl)
+            DuckVgPairingClient.startCodePairing(settings.apiBaseUrl)
                 .onSuccess {
                     activeCode = it.displayCode
                     pollToken = it.pollToken
@@ -1737,7 +1737,7 @@ private fun DuckPayLinkDeviceCard(
                 busy = true
                 message = "Registering device..."
                 scope.launch {
-                    DuckPayPairingClient.registerWithQrPayload(raw, settings.apiBaseUrl)
+                    DuckVgPairingClient.registerWithQrPayload(raw, settings.apiBaseUrl)
                         .onSuccess { res ->
                             settings.apiBaseUrl = res.apiBaseUrl
                             settings.setDeviceKey(res.apiKey)
@@ -1764,7 +1764,7 @@ private fun DuckPayLinkDeviceCard(
     LaunchedEffect(pollToken) {
         val token = pollToken ?: return@LaunchedEffect
         while (true) {
-            when (val res = DuckPayPairingClient.pollCodePairing(settings.apiBaseUrl, token)) {
+            when (val res = DuckVgPairingClient.pollCodePairing(settings.apiBaseUrl, token)) {
                 is PairingPollResult.Pending -> delay(res.pollIntervalSeconds * 1000L)
                 is PairingPollResult.Approved -> {
                     settings.setDeviceKey(res.apiKey)
@@ -2090,7 +2090,7 @@ private fun DuckPayLinkDeviceCard(
 
 @Preview(showBackground = true, name = "DuckVG Home — Light")
 @Composable
-private fun DuckPayPreviewLight() {
+private fun DuckVgPreviewLight() {
     TextbeeTheme(darkTheme = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(
@@ -2123,8 +2123,8 @@ private fun DuckPayPreviewLight() {
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, name = "DuckVG Home — Dark")
 @Composable
-private fun DuckPayPreviewDark() {
+private fun DuckVgPreviewDark() {
     TextbeeTheme(darkTheme = true) {
-        DuckPayPreviewLight()
+        DuckVgPreviewLight()
     }
 }
