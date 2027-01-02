@@ -26,11 +26,11 @@ export default async function MarketingLayout({ children }: PropsWithChildren) {
         <div className='mx-auto flex h-15 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8'>
           <Link href={Routes.landingPage} className='flex items-center gap-2'>
             <Image
-              src='/images/logo.png'
+              src='/images/duckvg-logo.png'
               alt={`${Brand.name} logo`}
               width={26}
               height={26}
-              className='h-6.5 w-6.5 rounded-full bg-white'
+              className='h-6.5 w-6.5 rounded-lg'
             />
             <span className='text-sm font-semibold tracking-tight'>
               {Brand.name}

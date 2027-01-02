@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { DeleteWebhookButton } from './delete-webhook-button'
-import { ChevronDown, Edit2, Eye, EyeOff } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Pencil } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { useState } from 'react'
 import { useToast } from '@/hooks/use-toast'
@@ -142,7 +142,7 @@ export function WebhookCard({
               }}
               aria-label='Edit webhook'
             >
-              <Edit2 className='h-4 w-4' />
+              <Pencil className='h-4 w-4' />
             </Button>
             <DeleteWebhookButton
               webhookId={webhook._id ?? ''}

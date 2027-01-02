@@ -48,11 +48,11 @@ export default function AuthShell({
       <header className='flex h-14 items-center justify-between gap-4 px-4 sm:h-auto sm:px-8 sm:py-5'>
         <Link href={Routes.landingPage} className='flex items-center gap-2'>
           <Image
-            src='/images/logo.png'
+            src='/images/duckvg-logo.png'
             alt=''
             width={28}
             height={28}
-            className='h-7 w-7 rounded-full bg-white'
+            className='h-7 w-7 rounded-lg'
           />
           <span className='font-semibold tracking-tight'>
             Duck<span className='text-primary'>VG</span>

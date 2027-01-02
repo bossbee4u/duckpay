@@ -4,6 +4,7 @@ export interface ReceiptPngInput {
   currency: string
   walletLabel: string
   transactionId: string
+  senderName?: string | null
   orderId?: string | null
   description?: string | null
   paidAt?: string | null
@@ -41,6 +42,9 @@ export function downloadReceiptPng(input: ReceiptPngInput): void {
     ['Store', input.storeName || 'Merchant'],
     ['Wallet', input.walletLabel || 'Wallet'],
     ['Transaction ID', input.transactionId || 'Verified'],
+    ...(input.senderName
+      ? [['Sender', input.senderName.slice(0, 42)] as [string, string]]
+      : []),
     ...(input.orderId ? [['Order Reference', input.orderId] as [string, string]] : []),
     ...(input.description
       ? [['Description', input.description.slice(0, 42)] as [string, string]]

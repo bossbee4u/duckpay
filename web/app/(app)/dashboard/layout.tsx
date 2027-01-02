@@ -117,7 +117,7 @@ export default function DashboardLayout({
 
         {/* Desktop sidebar, sits below the sticky app header (h-14). */}
         <aside className='fixed inset-y-0 left-0 top-14 z-30 hidden w-60 flex-col border-r border-border bg-shell md:flex'>
-          <div className='flex-1 overflow-y-auto px-3 py-4'>
+          <div className='no-scrollbar flex-1 overflow-y-auto px-3 py-4'>
             <div className='mb-4'>
               <SearchTrigger onOpen={() => setSearchOpen(true)} />
             </div>

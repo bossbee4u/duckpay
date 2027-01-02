@@ -3,24 +3,33 @@ package com.duckvg.pro.duckpay
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -34,12 +43,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.duckvg.pro.ui.theme.Orange700
 import com.duckvg.pro.ui.theme.OrangeLight
@@ -59,7 +71,8 @@ private object InstalledAppsCache {
 }
 
 /**
- * Displays real installed launchable apps on the device.
+ * Displays real installed launchable apps on the device, grouped into
+ * "WATCHING" and "ALL INSTALLED APPS" sections for fast scanning.
  * All labels and icons are preloaded once on Dispatchers.IO and cached in memory
  * so switching tabs and scrolling stay instant and 60fps smooth.
  */
@@ -94,48 +107,45 @@ fun DuckPayWalletsScreen(
                     }.getOrNull()
                     InstalledAppItem(label = label, packageName = pkg, icon = icon)
                 }
-                .sortedWith(
-                    compareByDescending<InstalledAppItem> { selectedPackages.contains(it.packageName) }
-                        .thenBy { it.label.lowercase() }
-                )
+                .sortedBy { it.label.lowercase() }
         }
         InstalledAppsCache.apps = loaded
         installedApps = loaded
         loading = false
     }
 
-    val filtered = remember(installedApps, query, selectedPackages) {
+    val (watchingApps, otherApps) = remember(installedApps, query, selectedPackages) {
         val trimmed = query.trim().lowercase()
-        val base = if (trimmed.isEmpty()) installedApps else installedApps.filter {
+        val filtered = if (trimmed.isEmpty()) installedApps else installedApps.filter {
             it.label.lowercase().contains(trimmed) || it.packageName.lowercase().contains(trimmed)
         }
-        base.sortedWith(
-            compareByDescending<InstalledAppItem> { selectedPackages.contains(it.packageName) }
-                .thenBy { it.label.lowercase() }
-        )
+        val watching = filtered.filter { selectedPackages.contains(it.packageName) }
+        val others = filtered.filterNot { selectedPackages.contains(it.packageName) }
+        watching to others
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     ) {
         item(key = "header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Apps",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
                 Box(
                     modifier = Modifier
                         .background(OrangeLight, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                     Text(
                         text = "${selectedPackages.size} enabled",
@@ -151,106 +161,216 @@ fun DuckPayWalletsScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search installed apps...") },
-                modifier = Modifier.fillMaxWidth(),
+                placeholder = {
+                    Text(
+                        text = "Search installed apps...",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 18.dp),
                 singleLine = true,
             )
         }
 
         if (loading) {
             item(key = "loading") {
-                Text(
-                    text = "Loading installed apps...",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Loading installed apps...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(18.dp),
+                    )
+                }
             }
-        } else if (filtered.isEmpty()) {
+        } else if (watchingApps.isEmpty() && otherApps.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    text = if (query.isBlank()) "No apps found on this device." else "No apps match \"$query\".",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (query.isBlank()) "No apps found on this device." else "No apps match \"$query\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(18.dp),
+                    )
+                }
             }
         } else {
-            items(
-                items = filtered,
-                key = { it.packageName },
-                contentType = { "app_row" },
-            ) { app ->
-                val enabled = selectedPackages.contains(app.packageName)
-                InstalledAppRow(
-                    app = app,
-                    enabled = enabled,
-                    onToggle = { onTogglePackage(app.packageName, it) },
-                )
+            if (watchingApps.isNotEmpty()) {
+                item(key = "section_watching") {
+                    AppsSectionLabel(text = "WATCHING (${watchingApps.size})")
+                }
+                itemsIndexed(
+                    items = watchingApps,
+                    key = { _, app -> "watching_${app.packageName}" },
+                    contentType = { _, _ -> "app_row" },
+                ) { index, app ->
+                    GroupedInstalledAppRow(
+                        app = app,
+                        enabled = true,
+                        positionShape = groupedItemShape(index, watchingApps.size),
+                        showDivider = index < watchingApps.lastIndex,
+                        onToggle = { onTogglePackage(app.packageName, it) },
+                    )
+                }
+                item(key = "spacer_sections") {
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+            }
+
+            if (otherApps.isNotEmpty()) {
+                item(key = "section_all") {
+                    AppsSectionLabel(text = "ALL INSTALLED APPS")
+                }
+                itemsIndexed(
+                    items = otherApps,
+                    key = { _, app -> "all_${app.packageName}" },
+                    contentType = { _, _ -> "app_row" },
+                ) { index, app ->
+                    GroupedInstalledAppRow(
+                        app = app,
+                        enabled = false,
+                        positionShape = groupedItemShape(index, otherApps.size),
+                        showDivider = index < otherApps.lastIndex,
+                        onToggle = { onTogglePackage(app.packageName, it) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun InstalledAppRow(
+private fun AppsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.6.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+    )
+}
+
+private fun groupedItemShape(index: Int, total: Int): Shape = when {
+    total <= 1 -> RoundedCornerShape(16.dp)
+    index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    index == total - 1 -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+    else -> RoundedCornerShape(0.dp)
+}
+
+@Composable
+private fun GroupedInstalledAppRow(
     app: InstalledAppItem,
     enabled: Boolean,
+    positionShape: Shape,
+    showDivider: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    Surface(
+        shape = positionShape,
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (app.icon != null) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(OrangeLight, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (app.icon != null) {
+                    Image(
+                        bitmap = app.icon,
+                        contentDescription = app.label,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(OrangeLight, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = app.label.take(2).uppercase(),
+                            color = Orange700,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = app.label.take(2).uppercase(),
-                        color = Orange700,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelLarge,
+                        text = app.label,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = app.packageName,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = app.label,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = app.packageName,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle,
                 )
             }
-
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle,
-            )
+            if (showDivider) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 66.dp, end = 14.dp),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                )
+            }
         }
     }
 }
@@ -264,12 +384,13 @@ private fun DuckPayAppsPreviewLight() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Apps", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                InstalledAppRow(
+                AppsSectionLabel("WATCHING (1)")
+                GroupedInstalledAppRow(
                     app = InstalledAppItem("Easypaisa", "pk.com.telenor.phoenix"),
                     enabled = true,
+                    positionShape = RoundedCornerShape(16.dp),
+                    showDivider = false,
                     onToggle = {},
                 )
             }

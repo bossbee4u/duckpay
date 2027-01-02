@@ -194,9 +194,9 @@ const sampleFeed = [
 export default function HomePage() {
   return (
     <div className='bg-background'>
-      {/* HERO */}
+      {/* HERO + STATS STRIP */}
       <section className='border-b border-border'>
-        <div className='mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:px-8'>
+        <div className='mx-auto grid max-w-7xl items-center gap-12 px-4 pb-10 pt-14 sm:px-6 sm:pb-12 sm:pt-20 lg:grid-cols-12 lg:px-8'>
           <div className='lg:col-span-7'>
             <div className='inline-flex items-center gap-2 rounded-full border border-border bg-shell px-3 py-1 text-xs text-muted-foreground'>
               <span className='h-1.5 w-1.5 rounded-full bg-primary' />
@@ -283,96 +283,163 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* STATS STRIP */}
-      <section className='border-b border-border bg-shell/40'>
-        <div className='mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-border md:grid-cols-4 md:divide-y-0'>
-          {stats.map((s) => (
-            <div key={s.label} className='px-6 py-7'>
-              <p className='label-mono'>{s.label}</p>
-              <p className='mt-2 text-2xl font-semibold tracking-tight num sm:text-3xl'>
-                {s.value}
-              </p>
-              <p className='mt-1 text-xs text-muted-foreground'>{s.sub}</p>
+        {/* Framed Stats Strip anchored at bottom of hero */}
+        <div className='mx-auto max-w-7xl px-4 pb-12 sm:px-6 sm:pb-16 lg:px-8'>
+          <div className='frame overflow-hidden rounded-2xl bg-card'>
+            <div className='grid grid-cols-2 gap-px bg-border md:grid-cols-4'>
+              {stats.map((s) => (
+                <div
+                  key={s.label}
+                  className='flex flex-col justify-between bg-card px-5 py-6 sm:px-7 sm:py-7'
+                >
+                  <p className='label-mono'>{s.label}</p>
+                  <p className='mt-2.5 text-2xl font-semibold tracking-tight text-foreground num sm:text-3xl'>
+                    {s.value}
+                  </p>
+                  <p className='mt-1.5 text-xs leading-relaxed text-muted-foreground'>
+                    {s.sub}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       </section>
 
       {/* FEATURES */}
-      <section id='features' className='border-b border-border'>
-        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8'>
+      <section id='features' className='border-b border-border bg-shell/35'>
+        <div className='mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8'>
           <div className='mx-auto max-w-2xl text-center'>
-            <p className='label-mono'>Features</p>
-            <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>
+            <p className='label-mono text-primary'>Features</p>
+            <h2 className='mt-2.5 text-3xl font-semibold tracking-tight sm:text-4xl'>
               Everything you need to verify payments
             </h2>
             <p className='mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base'>
               Forward incoming wallet and bank alerts from your Android phone,
-              verify them with a read-only API, and receive optional signed
-              webhooks.
+              verify orders with a read-only API, and trigger signed webhooks
+              instantly.
             </p>
           </div>
 
-          <div className='mt-10 grid gap-5 md:grid-cols-2'>
-            <div className='rounded-2xl border border-border bg-card p-7'>
-              <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
-                <Code2 className='h-5 w-5' />
+          {/* Top Row: 2 Flagship Bento Cards */}
+          <div className='mt-12 grid gap-6 md:grid-cols-2'>
+            <div className='frame flex flex-col justify-between rounded-2xl bg-card p-6 sm:p-8'>
+              <div>
+                <div className='flex items-center justify-between gap-3'>
+                  <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                    <Code2 className='h-5 w-5' />
+                  </div>
+                  <span className='rounded-full border border-border bg-shell px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground'>
+                    sk_live_*
+                  </span>
+                </div>
+
+                <h3 className='mt-5 text-lg font-semibold tracking-tight'>
+                  Read-only Verify API
+                </h3>
+                <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
+                  Verify incoming payments from your backend without ever
+                  exposing wallet credentials. Matches exact TxID + amount or
+                  falls back to amount, sender, and time window.
+                </p>
+
+                <div className='mt-5 flex items-center justify-between gap-2 rounded-xl border border-border bg-shell/70 px-3.5 py-2.5 font-mono text-xs'>
+                  <span className='truncate text-foreground'>
+                    <span className='font-semibold text-primary'>POST</span>{' '}
+                    /api/v1/payments/verify
+                  </span>
+                  <span className='shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400'>
+                    200 OK
+                  </span>
+                </div>
               </div>
-              <h3 className='mt-5 text-lg font-semibold'>Read-only Verify API</h3>
-              <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
-                Verify payments using a dedicated <code className='font-mono text-xs'>sk_live_*</code>{' '}
-                key from your store backend. Matches exact TxID + amount or
-                falls back to amount + sender + time window.
-              </p>
+
               <Link
                 href={Routes.quickstart}
-                className='mt-4 inline-flex items-center text-sm font-medium text-primary hover:underline'
+                className='mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline'
               >
-                Read the docs →
+                Read the verify docs
+                <ArrowRight className='h-3.5 w-3.5' />
               </Link>
             </div>
 
-            <div className='rounded-2xl border border-border bg-card p-7'>
-              <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
-                <Bell className='h-5 w-5' />
+            <div className='frame flex flex-col justify-between rounded-2xl bg-card p-6 sm:p-8'>
+              <div>
+                <div className='flex items-center justify-between gap-3'>
+                  <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                    <Bell className='h-5 w-5' />
+                  </div>
+                  <span className='rounded-full border border-border bg-shell px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground'>
+                    Zero SMS
+                  </span>
+                </div>
+
+                <h3 className='mt-5 text-lg font-semibold tracking-tight'>
+                  Real-time notification forwarding
+                </h3>
+                <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
+                  Captures incoming transfers from global and local wallets via
+                  Android&apos;s Notification Listener. No SMS permissions, no
+                  scraping, and instant local queueing.
+                </p>
+
+                <div className='mt-5 flex flex-wrap items-center gap-1.5'>
+                  {['Wise', 'Revolut', 'Payoneer', 'Easypaisa', 'JazzCash', '+19 more'].map(
+                    (wallet) => (
+                      <span
+                        key={wallet}
+                        className='rounded-lg border border-border bg-shell/70 px-2.5 py-1 text-[11px] font-medium text-foreground'
+                      >
+                        {wallet}
+                      </span>
+                    ),
+                  )}
+                </div>
               </div>
-              <h3 className='mt-5 text-lg font-semibold'>
-                Real-time notification forwarding
-              </h3>
-              <p className='mt-2 text-sm leading-relaxed text-muted-foreground'>
-                Captures incoming transfers from Wise, Revolut, Payoneer,
-                PayPal, GCash, Easypaisa, JazzCash, and local banks directly via
-                Android&apos;s Notification Listener with zero SMS permissions.
-              </p>
+
               <Link
                 href={Routes.downloadAndroidApp}
-                className='mt-4 inline-flex items-center text-sm font-medium text-primary hover:underline'
+                className='mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline'
               >
-                Get Android app →
+                Get the Android app
+                <ArrowRight className='h-3.5 w-3.5' />
               </Link>
             </div>
           </div>
 
-          <div className='mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
-            {smallFeatures.map((f) => {
-              const Icon = f.icon
-              return (
-                <div
-                  key={f.title}
-                  className='rounded-2xl border border-border bg-card p-6'
-                >
-                  <div className='flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
-                    <Icon className='h-4 w-4' />
+          {/* Bottom Block: Unified 3×2 Hairline-Divided Framed Grid */}
+          <div className='frame mt-6 overflow-hidden rounded-2xl bg-card'>
+            <div className='grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3'>
+              {smallFeatures.map((f) => {
+                const Icon = f.icon
+                return (
+                  <div
+                    key={f.title}
+                    className='bg-card p-6 transition-colors hover:bg-shell/30 sm:p-7'
+                  >
+                    <div className='flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'>
+                      <Icon className='h-4 w-4' />
+                    </div>
+                    <h3 className='mt-4 text-sm font-semibold tracking-tight text-foreground'>
+                      {f.title}
+                    </h3>
+                    <p className='mt-1.5 text-sm leading-relaxed text-muted-foreground'>
+                      {f.description}
+                    </p>
                   </div>
-                  <h3 className='mt-4 text-sm font-semibold'>{f.title}</h3>
-                  <p className='mt-1.5 text-sm leading-relaxed text-muted-foreground'>
-                    {f.description}
-                  </p>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
+          </div>
+
+          <div className='mt-8 text-center'>
+            <Link
+              href={Routes.quickstart}
+              className='inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline'
+            >
+              Explore API endpoints &amp; parser rules
+              <ArrowRight className='h-3.5 w-3.5' />
+            </Link>
           </div>
         </div>
       </section>

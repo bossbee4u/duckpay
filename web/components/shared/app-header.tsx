@@ -152,11 +152,11 @@ export default function AppHeader({
       <div className='flex h-14 items-center gap-2 px-4'>
         <Link className='flex items-center space-x-2' href={Routes.landingPage}>
           <Image
-            src='/images/logo.png'
+            src='/images/duckvg-logo.png'
             alt={`${Brand.name} Logo`}
-            width={24}
-            height={24}
-            className='h-6 w-6 rounded-full bg-white'
+            width={26}
+            height={26}
+            className='h-6.5 w-6.5 rounded-lg'
           />
           <span className='font-semibold tracking-tight'>
             Duck<span className='text-primary'>VG</span>

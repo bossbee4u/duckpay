@@ -22,11 +22,11 @@ export default function Footer() {
       <div className='mx-auto flex max-w-7xl flex-col items-start gap-4 px-4 py-6 sm:items-center sm:px-6 md:flex-row md:justify-between lg:px-8'>
         <Link href={Routes.landingPage} className='flex items-center gap-2'>
           <Image
-            src='/images/logo.png'
+            src='/images/duckvg-logo.png'
             alt={`${Brand.name} logo`}
-            width={20}
-            height={20}
-            className='h-5 w-5 rounded-full bg-white'
+            width={22}
+            height={22}
+            className='h-5.5 w-5.5 rounded-md'
           />
           <span className='text-sm text-muted-foreground'>
             © {new Date().getFullYear()} {Brand.name}

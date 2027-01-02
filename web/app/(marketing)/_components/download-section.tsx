@@ -51,15 +51,13 @@ export function DownloadSection() {
       <div className='grid items-center gap-8 p-6 sm:grid-cols-[1fr_auto] sm:p-8'>
         <div className='space-y-4'>
           <div className='flex flex-wrap items-center gap-3'>
-            <div className='flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-shell'>
-              <Image
-                src='/images/logo.png'
-                alt={`${Brand.name} logo`}
-                width={26}
-                height={26}
-                className='h-6.5 w-6.5 rounded-full bg-white'
-              />
-            </div>
+            <Image
+              src='/images/duckvg-logo.png'
+              alt={`${Brand.name} logo`}
+              width={44}
+              height={44}
+              className='h-11 w-11 rounded-xl shadow-xs'
+            />
             <h3 className='text-xl font-semibold tracking-tight'>
               {Brand.name} for Android
             </h3>

@@ -13,15 +13,14 @@ export default function LinkHeader({ signedIn }: { signedIn: boolean }) {
   const logo = (
     <>
       <Image
-        src='/images/logo.png'
+        src='/images/duckvg-logo.png'
         alt=''
         width={28}
         height={28}
-        className='h-7 w-7 rounded-full bg-white'
+        className='h-7 w-7 rounded-lg'
       />
       <span className='font-semibold tracking-tight'>
-        text<span className='text-primary'>bee</span>
-        <span className='text-xs font-normal text-muted-foreground'>.dev</span>
+        Duck<span className='text-primary'>VG</span>
       </span>
     </>
   )

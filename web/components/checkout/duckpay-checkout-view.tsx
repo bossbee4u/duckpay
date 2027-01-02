@@ -6,10 +6,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Copy,
+  Info,
   Landmark,
   Loader2,
   Lock,
@@ -18,6 +17,13 @@ import {
   Phone,
   ShieldCheck,
 } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Routes } from '@/config/routes'
@@ -54,6 +60,7 @@ export interface DuckPayCheckoutViewProps {
   statusMessage?: string | null
   errorMessage?: string | null
   onCancelWait?: () => void
+  onExpired?: () => void
   onVerify?: (payload: CheckoutViewVerifyPayload) => void
 }
 
@@ -98,6 +105,7 @@ export function DuckPayCheckoutView({
   statusMessage,
   errorMessage,
   onCancelWait,
+  onExpired,
   onVerify,
 }: DuckPayCheckoutViewProps) {
   const enabledWallets = useMemo(
@@ -112,7 +120,7 @@ export function DuckPayCheckoutView({
   const [selectedProvider, setSelectedProvider] = useState<string>(
     enabledWallets[0]?.provider ?? '',
   )
-  const [showAllWallets, setShowAllWallets] = useState(false)
+  const [walletPickerOpen, setWalletPickerOpen] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
   const [txId, setTxId] = useState('')
   const [senderName, setSenderName] = useState('')
@@ -282,7 +290,7 @@ export function DuckPayCheckoutView({
 
   const hasMoreWallets = enabledWallets.length > 3
   const visibleWallets = useMemo(() => {
-    if (!hasMoreWallets || showAllWallets) return enabledWallets
+    if (!hasMoreWallets) return enabledWallets
     const firstThree = enabledWallets.slice(0, 3)
     if (
       activeWallet &&
@@ -291,7 +299,7 @@ export function DuckPayCheckoutView({
       return [...firstThree.slice(0, 2), activeWallet]
     }
     return firstThree
-  }, [enabledWallets, hasMoreWallets, showAllWallets, activeWallet])
+  }, [enabledWallets, hasMoreWallets, activeWallet])
 
   const walletSelector =
     enabledWallets.length > 0 ? (
@@ -339,20 +347,10 @@ export function DuckPayCheckoutView({
           {hasMoreWallets ? (
             <button
               type='button'
-              onClick={() => setShowAllWallets((prev) => !prev)}
+              onClick={() => setWalletPickerOpen(true)}
               className='flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-3 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-400 dark:hover:text-zinc-100'
             >
-              {showAllWallets ? (
-                <>
-                  Show less
-                  <ChevronUp className='h-3.5 w-3.5' />
-                </>
-              ) : (
-                <>
-                  +{enabledWallets.length - 3} more
-                  <ChevronDown className='h-3.5 w-3.5' />
-                </>
-              )}
+              +{enabledWallets.length - 3} more
             </button>
           ) : null}
         </div>
@@ -403,12 +401,18 @@ export function DuckPayCheckoutView({
           onCopy={() => copyValue('amount', String(amount))}
         />
       </div>
+    </div>
+  ) : null
 
-      {activeWallet.instructions ? (
-        <div className='border-t border-zinc-100 bg-zinc-50/60 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400'>
-          {activeWallet.instructions}
-        </div>
-      ) : null}
+  const walletNoteCard = activeWallet?.instructions?.trim() ? (
+    <div className='rounded-xl border border-zinc-200/80 bg-white/80 px-4 py-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/60'>
+      <div className='flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300'>
+        <Info className='h-3.5 w-3.5 shrink-0 text-zinc-500' />
+        <span>{activeWallet.label} note</span>
+      </div>
+      <p className='mt-1.5 whitespace-pre-line leading-relaxed text-zinc-500 dark:text-zinc-400'>
+        {activeWallet.instructions.trim()}
+      </p>
     </div>
   ) : null
 
@@ -584,6 +588,7 @@ export function DuckPayCheckoutView({
 
             {walletSelector}
             {recipientCard}
+            {walletNoteCard}
 
             <button
               type='button'
@@ -666,13 +671,18 @@ export function DuckPayCheckoutView({
               </div>
 
               {expiresAt ? (
-                <ExpiryCountdown expiresAt={expiresAt} />
+                <ExpiryCountdown
+                  expiresAt={expiresAt}
+                  onExpired={previewMode ? undefined : onExpired}
+                />
               ) : expiresLabel ? (
                 <p className='inline-flex items-center gap-1.5 font-mono text-xs text-zinc-500'>
                   <Clock className='h-3.5 w-3.5' />
                   {expiresLabel}
                 </p>
               ) : null}
+
+              {walletNoteCard}
 
               {orderId || description ? (
                 <div className='space-y-2 rounded-xl border border-zinc-200/80 bg-white/70 px-4 py-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/60'>
@@ -710,8 +720,8 @@ export function DuckPayCheckoutView({
           </div>
         </aside>
 
-        {/* Right Half: Same 2-step flow as mobile, centered within viewport */}
-        <div className='no-scrollbar flex h-full flex-col justify-center overflow-y-auto bg-white px-10 py-8 lg:px-16 dark:bg-zinc-950'>
+        {/* Right Half: Same 2-step flow as mobile, top-aligned with left column */}
+        <div className='no-scrollbar flex h-full flex-col justify-start overflow-y-auto bg-white px-10 py-8 lg:px-16 dark:bg-zinc-950'>
           <div className='mr-auto w-full max-w-md space-y-5'>
             {enabledWallets.length === 0 ? (
               <div className='rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/50 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-900/40'>
@@ -794,11 +804,66 @@ export function DuckPayCheckoutView({
           </div>
         </div>
       </div>
+
+      {/* All Payment Methods Picker (Dialog on desktop, bottom Sheet on mobile) */}
+      {hasMoreWallets ? (
+        <Dialog open={walletPickerOpen} onOpenChange={setWalletPickerOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Choose payment method</DialogTitle>
+              <DialogDescription>
+                Select any available wallet to view transfer details.
+              </DialogDescription>
+            </DialogHeader>
+            <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+              {enabledWallets.map((w) => {
+                const selected = activeWallet?.provider === w.provider
+                return (
+                  <button
+                    key={w.id || w.provider}
+                    type='button'
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setSelectedProvider(w.provider)
+                      setWalletPickerOpen(false)
+                    }}
+                    className={cn(
+                      'flex h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-sm font-medium transition-all',
+                      selected
+                        ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800',
+                    )}
+                  >
+                    <span className='inline-flex min-w-0 items-center gap-2'>
+                      <Landmark
+                        className={cn(
+                          'h-4 w-4 shrink-0',
+                          selected
+                            ? 'text-zinc-300 dark:text-zinc-600'
+                            : 'text-zinc-400',
+                        )}
+                      />
+                      <span className='truncate'>{w.label}</span>
+                    </span>
+                    {selected ? <Check className='h-4 w-4 shrink-0' /> : null}
+                  </button>
+                )
+              })}
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   )
 }
 
-function ExpiryCountdown({ expiresAt }: { expiresAt: string }) {
+function ExpiryCountdown({
+  expiresAt,
+  onExpired,
+}: {
+  expiresAt: string
+  onExpired?: () => void
+}) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -808,6 +873,12 @@ function ExpiryCountdown({ expiresAt }: { expiresAt: string }) {
 
   const targetMs = new Date(expiresAt).getTime()
   const remainingSec = Math.max(0, Math.floor((targetMs - now) / 1000))
+
+  useEffect(() => {
+    if (remainingSec === 0 && onExpired) {
+      onExpired()
+    }
+  }, [remainingSec, onExpired])
   const days = Math.floor(remainingSec / 86400)
   const hours = Math.floor((remainingSec % 86400) / 3600)
   const minutes = Math.floor((remainingSec % 3600) / 60)

@@ -23,7 +23,18 @@ val Amber500 = Color(0xFFF59E0B)
 // State colors. Orange stays the brand accent and never means "ok".
 object StatusColors {
     val success = Green500
+    val successContainer = Color(0xFFECFDF5)
+    val onSuccessContainer = Color(0xFF15803D)
+
     val warning = Amber500
+    val warningContainer = Color(0xFFFFFBEB)
+    val onWarningContainer = Color(0xFFB45309)
+
     val error = Red500
+    val errorContainer = Color(0xFFFEF2F2)
+    val onErrorContainer = Color(0xFFB91C1C)
+
     val info = Blue500
+    val infoContainer = Color(0xFFEFF6FF)
+    val onInfoContainer = Color(0xFF1D4ED8)
 }
